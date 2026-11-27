@@ -9,6 +9,7 @@ import projectRoutes from "./routes/projects.js";
 import dashboardRoutes from "./routes/dashboard.js";
 import testSuiteRoutes from "./routes/testSuites.js";
 import testRunRoutes from "./routes/testRuns.js";
+import reportRoutes from "./routes/reports.js";
 
 const app = express();
 
@@ -39,6 +40,7 @@ app.use("/api/projects", projectRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api", testSuiteRoutes);
 app.use("/api/test-runs", testRunRoutes);
+app.use("/api/reports", reportRoutes);
 
 app.use(errorHandler);
 

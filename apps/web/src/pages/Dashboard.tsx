@@ -9,7 +9,23 @@ import {
   SkipForward,
   Timer,
   Loader2,
+  TrendingUp,
+  TrendingDown,
 } from "lucide-react";
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  LineChart,
+  Line,
+  PieChart,
+  Pie,
+  Cell,
+} from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { api } from "@/lib/api";
@@ -64,15 +80,32 @@ function StatCard({
   );
 }
 
+interface TrendDay {
+  date: string;
+  passed: number;
+  failed: number;
+  total: number;
+  passRate: number;
+  avgDuration: number;
+}
+
+const CHART_COLORS = ["#22c55e", "#ef4444", "#f59e0b", "#6366f1"];
+
 export function DashboardPage() {
   const [data, setData] = useState<DashboardOverview | null>(null);
+  const [trends, setTrends] = useState<TrendDay[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    api
-      .get<{ success: boolean; data: DashboardOverview }>("/dashboard/overview")
-      .then((res) => setData(res.data))
+    Promise.all([
+      api.get<{ success: boolean; data: DashboardOverview }>("/dashboard/overview"),
+      api.get<{ success: boolean; data: TrendDay[] }>("/reports/trends?days=30").catch(() => ({ data: [] })),
+    ])
+      .then(([overview, trendsRes]) => {
+        setData(overview.data);
+        setTrends(trendsRes.data);
+      })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, []);
@@ -127,6 +160,45 @@ export function DashboardPage() {
         />
       </div>
 
+      {trends.length > 0 && (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Execution Trends (30 days)</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ResponsiveContainer width="100%" height={240}>
+                <BarChart data={trends} barGap={0}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickFormatter={(v: string) => v.slice(5)} />
+                  <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
+                  <Tooltip contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, color: "hsl(var(--foreground))" }} />
+                  <Bar dataKey="passed" fill="#22c55e" radius={[2, 2, 0, 0]} name="Passed" />
+                  <Bar dataKey="failed" fill="#ef4444" radius={[2, 2, 0, 0]} name="Failed" />
+                </BarChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Pass Rate Trend</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ResponsiveContainer width="100%" height={240}>
+                <LineChart data={trends}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickFormatter={(v: string) => v.slice(5)} />
+                  <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickFormatter={(v: number) => `${v}%`} />
+                  <Tooltip contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, color: "hsl(var(--foreground))" }} formatter={(v: number) => [`${v}%`, "Pass Rate"]} />
+                  <Line type="monotone" dataKey="passRate" stroke="#6366f1" strokeWidth={2} dot={{ r: 3 }} />
+                </LineChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
@@ -177,24 +249,37 @@ export function DashboardPage() {
             {Object.keys(data.browserDistribution).length === 0 ? (
               <p className="py-8 text-center text-sm text-muted-foreground">No browser data yet</p>
             ) : (
-              <div className="space-y-4">
-                {Object.entries(data.browserDistribution).map(([browser, count]) => {
-                  const total = Object.values(data.browserDistribution).reduce((a: number, b: number) => a + b, 0);
-                  const pct = total > 0 ? ((count as number) / total) * 100 : 0;
-                  return (
-                    <div key={browser} className="space-y-1.5">
-                      <div className="flex justify-between text-sm">
-                        <span>{browser}</span>
-                        <span className="text-muted-foreground">
-                          {count} runs ({pct.toFixed(0)}%)
-                        </span>
+              <div className="flex items-center gap-6">
+                <ResponsiveContainer width={140} height={140}>
+                  <PieChart>
+                    <Pie
+                      data={Object.entries(data.browserDistribution).map(([name, value]) => ({ name, value }))}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={40}
+                      outerRadius={65}
+                      dataKey="value"
+                      strokeWidth={0}
+                    >
+                      {Object.keys(data.browserDistribution).map((_, i) => (
+                        <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
+                      ))}
+                    </Pie>
+                  </PieChart>
+                </ResponsiveContainer>
+                <div className="flex-1 space-y-3">
+                  {Object.entries(data.browserDistribution).map(([browser, count], i) => {
+                    const total = Object.values(data.browserDistribution).reduce((a: number, b: number) => a + b, 0);
+                    const pct = total > 0 ? ((count as number) / total) * 100 : 0;
+                    return (
+                      <div key={browser} className="flex items-center gap-2 text-sm">
+                        <div className="h-3 w-3 rounded-full" style={{ backgroundColor: CHART_COLORS[i % CHART_COLORS.length] }} />
+                        <span className="capitalize">{browser}</span>
+                        <span className="ml-auto text-muted-foreground">{count} ({pct.toFixed(0)}%)</span>
                       </div>
-                      <div className="h-2 overflow-hidden rounded-full bg-muted">
-                        <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
-                      </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
             )}
           </CardContent>
