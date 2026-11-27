@@ -1,4 +1,5 @@
 import express from "express";
+import { createServer } from "http";
 import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
@@ -11,8 +12,10 @@ import testSuiteRoutes from "./routes/testSuites.js";
 import testRunRoutes from "./routes/testRuns.js";
 import reportRoutes from "./routes/reports.js";
 import visualTestingRoutes from "./routes/visualTesting.js";
+import { setupRecorderWebSocket } from "./routes/recorder.js";
 
 const app = express();
+const server = createServer(app);
 
 app.use(helmet());
 app.use(
@@ -46,7 +49,9 @@ app.use("/api/visual", visualTestingRoutes);
 
 app.use(errorHandler);
 
-app.listen(env.PORT, () => {
+setupRecorderWebSocket(server);
+
+server.listen(env.PORT, () => {
   console.log(`TestPilot API running at http://${env.HOST}:${env.PORT}`);
   console.log(`Environment: ${env.NODE_ENV}`);
 });

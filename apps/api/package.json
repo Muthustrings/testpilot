@@ -23,6 +23,7 @@
     "pixelmatch": "^8.0.0",
     "playwright": "^1.65.0",
     "pngjs": "^7.0.0",
+    "ws": "^8.23.0",
     "zod": "^3.24.0"
   },
   "devDependencies": {
@@ -32,6 +33,7 @@
     "@types/multer": "^1.4.12",
     "@types/node": "^22.0.0",
     "@types/pngjs": "^6.0.5",
+    "@types/ws": "^8.18.2",
     "rimraf": "^6.0.0",
     "tsx": "^4.19.0",
     "typescript": "^5.7.0"

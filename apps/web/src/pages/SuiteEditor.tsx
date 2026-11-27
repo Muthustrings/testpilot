@@ -18,8 +18,10 @@ import {
   MousePointer,
   Code2,
   Eye,
+  Video,
 } from "lucide-react";
 import { NoCodeBuilder, type TestStep } from "@/components/NoCodeBuilder";
+import { BrowserRecorder } from "@/components/BrowserRecorder";
 
 const DEFAULT_TEST_TEMPLATE = `// TestPilot Cloud — Playwright Test
 // Use page, context, and expect in your tests.
@@ -70,6 +72,7 @@ export function SuiteEditorPage() {
   const [testSteps, setTestSteps] = useState<TestStep[]>([]);
   const [generatedCode, setGeneratedCode] = useState("");
   const [showPreview, setShowPreview] = useState(false);
+  const [showRecorder, setShowRecorder] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -236,10 +239,19 @@ export function SuiteEditorPage() {
 
         <div className="ml-auto flex gap-2">
           {testMode === "nocode" && (
-            <Button variant="outline" onClick={generatePreview} disabled={testSteps.length === 0}>
-              <Eye className="mr-2 h-4 w-4" />
-              Preview Code
-            </Button>
+            <>
+              <Button
+                variant={showRecorder ? "destructive" : "outline"}
+                onClick={() => setShowRecorder(!showRecorder)}
+              >
+                <Video className="mr-2 h-4 w-4" />
+                {showRecorder ? "Close Recorder" : "Record"}
+              </Button>
+              <Button variant="outline" onClick={generatePreview} disabled={testSteps.length === 0}>
+                <Eye className="mr-2 h-4 w-4" />
+                Preview Code
+              </Button>
+            </>
           )}
           <Button variant="outline" onClick={handleSave} disabled={saving}>
             {saving ? (
@@ -303,7 +315,19 @@ export function SuiteEditorPage() {
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 gap-4">
+      {showRecorder && testMode === "nocode" && (
+        <div className="flex min-h-0 flex-1 overflow-hidden rounded-lg border border-border">
+          <BrowserRecorder
+            onStepsRecorded={(recorded) => {
+              setTestSteps((prev) => [...prev, ...recorded]);
+              setShowRecorder(false);
+            }}
+            onClose={() => setShowRecorder(false)}
+          />
+        </div>
+      )}
+
+      <div className={`flex min-h-0 flex-1 gap-4 ${showRecorder ? "hidden" : ""}`}>
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border">
           {testMode === "code" ? (
             <>
