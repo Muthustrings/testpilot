@@ -1,0 +1,473 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Authentication & Users ────────────────────────────────────────────
+
+enum Role {
+  SUPER_ADMIN
+  ORG_ADMIN
+  PROJECT_ADMIN
+  QA_ENGINEER
+  DEVELOPER
+  VIEWER
+}
+
+model User {
+  id            String   @id @default(uuid()) @db.Uuid
+  email         String   @unique
+  passwordHash  String   @map("password_hash")
+  firstName     String   @map("first_name")
+  lastName      String   @map("last_name")
+  avatarUrl     String?  @map("avatar_url")
+  isVerified    Boolean  @default(false) @map("is_verified")
+  isActive      Boolean  @default(true) @map("is_active")
+  lastLoginAt   DateTime? @map("last_login_at")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  orgMemberships  OrganizationMember[]
+  projectMembers  ProjectMember[]
+  sessions        Session[]
+  auditLogs       AuditLog[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  token     String   @unique
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([token])
+  @@index([userId])
+  @@map("sessions")
+}
+
+// ─── Organizations ─────────────────────────────────────────────────────
+
+model Organization {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  slug        String   @unique
+  description String?
+  logoUrl     String?  @map("logo_url")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  members       OrganizationMember[]
+  projects      Project[]
+  subscription  Subscription?
+
+  @@map("organizations")
+}
+
+model OrganizationMember {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  role           Role     @default(QA_ENGINEER)
+  joinedAt       DateTime @default(now()) @map("joined_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+  @@map("organization_members")
+}
+
+// ─── Projects ──────────────────────────────────────────────────────────
+
+enum ProjectStatus {
+  ACTIVE
+  ARCHIVED
+  DELETED
+}
+
+model Project {
+  id             String        @id @default(uuid()) @db.Uuid
+  organizationId String        @map("organization_id") @db.Uuid
+  name           String
+  slug           String
+  description    String?
+  projectCode    String        @unique @map("project_code")
+  status         ProjectStatus @default(ACTIVE)
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  organization Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  members      ProjectMember[]
+  environments Environment[]
+  testSuites   TestSuite[]
+  testRuns     TestRun[]
+  screenshots  Screenshot[]
+  browserSessions BrowserSession[]
+
+  @@unique([organizationId, slug])
+  @@index([projectCode])
+  @@map("projects")
+}
+
+model ProjectMember {
+  id        String   @id @default(uuid()) @db.Uuid
+  projectId String   @map("project_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  role      Role     @default(QA_ENGINEER)
+  addedAt   DateTime @default(now()) @map("added_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@map("project_members")
+}
+
+// ─── Environments ──────────────────────────────────────────────────────
+
+enum EnvironmentType {
+  DEVELOPMENT
+  QA
+  STAGING
+  PRODUCTION
+}
+
+model Environment {
+  id        String          @id @default(uuid()) @db.Uuid
+  projectId String          @map("project_id") @db.Uuid
+  name      String
+  type      EnvironmentType
+  baseUrl   String          @map("base_url")
+  variables Json?
+  isDefault Boolean         @default(false) @map("is_default")
+  createdAt DateTime        @default(now()) @map("created_at")
+  updatedAt DateTime        @updatedAt @map("updated_at")
+
+  project  Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  testRuns TestRun[]
+
+  @@unique([projectId, name])
+  @@map("environments")
+}
+
+// ─── Test Suites & Cases ───────────────────────────────────────────────
+
+model TestSuite {
+  id          String   @id @default(uuid()) @db.Uuid
+  projectId   String   @map("project_id") @db.Uuid
+  name        String
+  description String?
+  filePath    String?  @map("file_path")
+  fileContent String?  @map("file_content") @db.Text
+  config      Json?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  testCases TestCase[]
+  testRuns  TestRun[]
+
+  @@unique([projectId, name])
+  @@map("test_suites")
+}
+
+model TestCase {
+  id          String   @id @default(uuid()) @db.Uuid
+  suiteId     String   @map("suite_id") @db.Uuid
+  title       String
+  description String?
+  body        String?  @db.Text
+  tags        String[] @default([])
+  timeout     Int?
+  retries     Int?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  suite       TestSuite    @relation(fields: [suiteId], references: [id], onDelete: Cascade)
+  testResults TestResult[]
+
+  @@map("test_cases")
+}
+
+// ─── Test Execution ────────────────────────────────────────────────────
+
+enum TestRunStatus {
+  PENDING
+  QUEUED
+  RUNNING
+  PASSED
+  FAILED
+  CANCELLED
+  TIMED_OUT
+}
+
+enum BrowserType {
+  CHROMIUM
+  FIREFOX
+  WEBKIT
+}
+
+model TestRun {
+  id              String        @id @default(uuid()) @db.Uuid
+  projectId       String        @map("project_id") @db.Uuid
+  suiteId         String        @map("suite_id") @db.Uuid
+  environmentId   String?       @map("environment_id") @db.Uuid
+  browser         BrowserType
+  status          TestRunStatus @default(PENDING)
+  totalTests      Int           @default(0) @map("total_tests")
+  passedTests     Int           @default(0) @map("passed_tests")
+  failedTests     Int           @default(0) @map("failed_tests")
+  skippedTests    Int           @default(0) @map("skipped_tests")
+  durationMs      Int?          @map("duration_ms")
+  startedAt       DateTime?     @map("started_at")
+  completedAt     DateTime?     @map("completed_at")
+  errorMessage    String?       @map("error_message") @db.Text
+  config          Json?
+  workerId        String?       @map("worker_id")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  suite       TestSuite     @relation(fields: [suiteId], references: [id], onDelete: Cascade)
+  environment Environment?  @relation(fields: [environmentId], references: [id], onDelete: SetNull)
+  testResults TestResult[]
+  artifacts   ExecutionArtifact[]
+  logs        ExecutionLog[]
+
+  @@index([projectId, status])
+  @@index([createdAt])
+  @@map("test_runs")
+}
+
+enum TestResultStatus {
+  PASSED
+  FAILED
+  SKIPPED
+  TIMED_OUT
+}
+
+model TestResult {
+  id           String           @id @default(uuid()) @db.Uuid
+  testRunId    String           @map("test_run_id") @db.Uuid
+  testCaseId   String?          @map("test_case_id") @db.Uuid
+  title        String
+  status       TestResultStatus
+  durationMs   Int?             @map("duration_ms")
+  errorMessage String?          @map("error_message") @db.Text
+  errorStack   String?          @map("error_stack") @db.Text
+  retry        Int              @default(0)
+  createdAt    DateTime         @default(now()) @map("created_at")
+
+  testRun     TestRun       @relation(fields: [testRunId], references: [id], onDelete: Cascade)
+  testCase    TestCase?     @relation(fields: [testCaseId], references: [id], onDelete: SetNull)
+  screenshots Screenshot[]
+
+  @@index([testRunId])
+  @@map("test_results")
+}
+
+// ─── Browser Sessions ──────────────────────────────────────────────────
+
+enum BrowserSessionStatus {
+  CREATING
+  STARTING
+  RUNNING
+  COMPLETED
+  FAILED
+  TERMINATED
+}
+
+model BrowserSession {
+  id          String               @id @default(uuid()) @db.Uuid
+  projectId   String               @map("project_id") @db.Uuid
+  browser     BrowserType
+  status      BrowserSessionStatus @default(CREATING)
+  targetUrl   String?              @map("target_url")
+  viewport    Json?
+  startedAt   DateTime?            @map("started_at")
+  endedAt     DateTime?            @map("ended_at")
+  createdAt   DateTime             @default(now()) @map("created_at")
+  updatedAt   DateTime             @updatedAt @map("updated_at")
+
+  project     Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  screenshots Screenshot[]
+
+  @@index([projectId, status])
+  @@map("browser_sessions")
+}
+
+// ─── Screenshots & Visual Testing ──────────────────────────────────────
+
+model Screenshot {
+  id              String   @id @default(uuid()) @db.Uuid
+  projectId       String   @map("project_id") @db.Uuid
+  testResultId    String?  @map("test_result_id") @db.Uuid
+  browserSessionId String? @map("browser_session_id") @db.Uuid
+  filename        String
+  storagePath     String   @map("storage_path")
+  mimeType        String   @default("image/png") @map("mime_type")
+  width           Int?
+  height          Int?
+  fileSize        Int?     @map("file_size")
+  browser         BrowserType?
+  url             String?
+  isBaseline      Boolean  @default(false) @map("is_baseline")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  project        Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  testResult     TestResult?     @relation(fields: [testResultId], references: [id], onDelete: SetNull)
+  browserSession BrowserSession? @relation(fields: [browserSessionId], references: [id], onDelete: SetNull)
+  comparisonsAsBaseline VisualComparison[] @relation("BaselineScreenshot")
+  comparisonsAsCurrent  VisualComparison[] @relation("CurrentScreenshot")
+
+  @@index([projectId])
+  @@map("screenshots")
+}
+
+model VisualComparison {
+  id                String   @id @default(uuid()) @db.Uuid
+  baselineId        String   @map("baseline_id") @db.Uuid
+  currentId         String   @map("current_id") @db.Uuid
+  diffImagePath     String?  @map("diff_image_path")
+  diffPercentage    Float?   @map("diff_percentage")
+  threshold         Float    @default(0.1)
+  status            String   @default("pending")
+  reviewedAt        DateTime? @map("reviewed_at")
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  baseline Screenshot @relation("BaselineScreenshot", fields: [baselineId], references: [id], onDelete: Cascade)
+  current  Screenshot @relation("CurrentScreenshot", fields: [currentId], references: [id], onDelete: Cascade)
+
+  @@map("visual_comparisons")
+}
+
+// ─── Execution Artifacts & Logs ────────────────────────────────────────
+
+enum ArtifactType {
+  SCREENSHOT
+  VIDEO
+  TRACE
+  LOG
+  REPORT
+  OTHER
+}
+
+model ExecutionArtifact {
+  id          String       @id @default(uuid()) @db.Uuid
+  testRunId   String       @map("test_run_id") @db.Uuid
+  type        ArtifactType
+  filename    String
+  storagePath String       @map("storage_path")
+  mimeType    String       @map("mime_type")
+  fileSize    Int?         @map("file_size")
+  createdAt   DateTime     @default(now()) @map("created_at")
+
+  testRun TestRun @relation(fields: [testRunId], references: [id], onDelete: Cascade)
+
+  @@index([testRunId])
+  @@map("execution_artifacts")
+}
+
+enum LogLevel {
+  DEBUG
+  INFO
+  WARN
+  ERROR
+}
+
+model ExecutionLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  testRunId String   @map("test_run_id") @db.Uuid
+  level     LogLevel @default(INFO)
+  message   String   @db.Text
+  metadata  Json?
+  timestamp DateTime @default(now())
+
+  testRun TestRun @relation(fields: [testRunId], references: [id], onDelete: Cascade)
+
+  @@index([testRunId, timestamp])
+  @@map("execution_logs")
+}
+
+// ─── Subscriptions & Usage ─────────────────────────────────────────────
+
+enum PlanTier {
+  FREE
+  STARTER
+  PROFESSIONAL
+  BUSINESS
+}
+
+model Subscription {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @unique @map("organization_id") @db.Uuid
+  plan           PlanTier @default(FREE)
+  maxProjects    Int      @default(3) @map("max_projects")
+  maxExecutions  Int      @default(100) @map("max_executions")
+  maxConcurrency Int      @default(1) @map("max_concurrency")
+  maxMembers     Int      @default(3) @map("max_members")
+  periodStart    DateTime @map("period_start")
+  periodEnd      DateTime @map("period_end")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  usageRecords UsageRecord[]
+
+  @@map("subscriptions")
+}
+
+model UsageRecord {
+  id             String   @id @default(uuid()) @db.Uuid
+  subscriptionId String   @map("subscription_id") @db.Uuid
+  metric         String
+  value          Int
+  recordedAt     DateTime @default(now()) @map("recorded_at")
+
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@index([subscriptionId, recordedAt])
+  @@map("usage_records")
+}
+
+// ─── Notifications & Audit ─────────────────────────────────────────────
+
+model Notification {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  type      String
+  title     String
+  message   String
+  isRead    Boolean  @default(false) @map("is_read")
+  metadata  Json?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId, isRead])
+  @@map("notifications")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String?  @map("user_id") @db.Uuid
+  action    String
+  entity    String
+  entityId  String?  @map("entity_id")
+  metadata  Json?
+  ipAddress String?  @map("ip_address")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([entity, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}

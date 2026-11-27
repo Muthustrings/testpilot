@@ -1,0 +1,89 @@
+import { Router, Request, Response } from "express";
+import { prisma } from "@testpilot/database";
+import { createTestSuiteSchema } from "@testpilot/shared";
+import { authenticate } from "../middleware/auth.js";
+import { validate } from "../middleware/validate.js";
+import { AppError } from "../middleware/error.js";
+
+const router = Router();
+router.use(authenticate);
+
+router.get("/projects/:projectId/suites", async (req: Request, res: Response) => {
+  const suites = await prisma.testSuite.findMany({
+    where: { projectId: req.params.projectId },
+    include: {
+      _count: { select: { testCases: true, testRuns: true } },
+    },
+    orderBy: { updatedAt: "desc" },
+  });
+
+  res.json({ success: true, data: suites });
+});
+
+router.post("/projects/:projectId/suites", validate(createTestSuiteSchema), async (req: Request, res: Response) => {
+  const project = await prisma.project.findUnique({ where: { id: req.params.projectId } });
+  if (!project) {
+    throw new AppError(404, "Project not found");
+  }
+
+  const suite = await prisma.testSuite.create({
+    data: {
+      projectId: req.params.projectId,
+      name: req.body.name,
+      description: req.body.description,
+      fileContent: req.body.fileContent,
+    },
+  });
+
+  res.status(201).json({ success: true, data: suite });
+});
+
+router.get("/suites/:id", async (req: Request, res: Response) => {
+  const suite = await prisma.testSuite.findUnique({
+    where: { id: req.params.id },
+    include: {
+      testCases: true,
+      testRuns: {
+        orderBy: { createdAt: "desc" },
+        take: 10,
+      },
+      _count: { select: { testCases: true, testRuns: true } },
+    },
+  });
+
+  if (!suite) {
+    throw new AppError(404, "Test suite not found");
+  }
+
+  res.json({ success: true, data: suite });
+});
+
+router.put("/suites/:id", async (req: Request, res: Response) => {
+  const suite = await prisma.testSuite.findUnique({ where: { id: req.params.id } });
+  if (!suite) {
+    throw new AppError(404, "Test suite not found");
+  }
+
+  const updated = await prisma.testSuite.update({
+    where: { id: req.params.id },
+    data: {
+      name: req.body.name,
+      description: req.body.description,
+      fileContent: req.body.fileContent,
+    },
+  });
+
+  res.json({ success: true, data: updated });
+});
+
+router.delete("/suites/:id", async (req: Request, res: Response) => {
+  const suite = await prisma.testSuite.findUnique({ where: { id: req.params.id } });
+  if (!suite) {
+    throw new AppError(404, "Test suite not found");
+  }
+
+  await prisma.testSuite.delete({ where: { id: req.params.id } });
+  res.json({ success: true, message: "Test suite deleted" });
+});
+
+export default router;

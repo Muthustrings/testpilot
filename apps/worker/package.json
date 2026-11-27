@@ -1,0 +1,24 @@
+{
+  "name": "@testpilot/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/worker.ts",
+    "build": "tsc",
+    "start": "node dist/worker.js",
+    "clean": "rimraf dist node_modules"
+  },
+  "dependencies": {
+    "@testpilot/database": "workspace:*",
+    "@testpilot/shared": "workspace:*",
+    "bullmq": "^5.34.0",
+    "dotenv": "^16.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "rimraf": "^6.0.0"
+  }
+}

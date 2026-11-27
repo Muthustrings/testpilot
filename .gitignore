@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.env
+.env.local
+.env.*.local
+*.log
+*.tsbuildinfo
+.turbo/
+coverage/
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+uploads/
+artifacts/
+screenshots/
+.cache/
