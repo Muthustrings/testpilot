@@ -15,7 +15,11 @@ import {
   FileCode2,
   Globe,
   ChevronDown,
+  MousePointer,
+  Code2,
+  Eye,
 } from "lucide-react";
+import { NoCodeBuilder, type TestStep } from "@/components/NoCodeBuilder";
 
 const DEFAULT_TEST_TEMPLATE = `// TestPilot Cloud — Playwright Test
 // Use page, context, and expect in your tests.
@@ -38,7 +42,9 @@ interface Suite {
   id: string;
   name: string;
   description: string | null;
+  testMode: string;
   fileContent: string | null;
+  testSteps: string | null;
   projectId: string;
   createdAt: string;
   updatedAt: string;
@@ -60,6 +66,10 @@ export function SuiteEditorPage() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [code, setCode] = useState(DEFAULT_TEST_TEMPLATE);
+  const [testMode, setTestMode] = useState<"code" | "nocode">("code");
+  const [testSteps, setTestSteps] = useState<TestStep[]>([]);
+  const [generatedCode, setGeneratedCode] = useState("");
+  const [showPreview, setShowPreview] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -92,6 +102,12 @@ export function SuiteEditorPage() {
       setName(res.data.name);
       setDescription(res.data.description || "");
       setCode(res.data.fileContent || DEFAULT_TEST_TEMPLATE);
+      if (res.data.testMode === "nocode") {
+        setTestMode("nocode");
+        try {
+          setTestSteps(res.data.testSteps ? JSON.parse(res.data.testSteps) : []);
+        } catch { setTestSteps([]); }
+      }
     } catch (err) {
       console.error("Failed to load suite:", err);
     } finally {
@@ -99,14 +115,39 @@ export function SuiteEditorPage() {
     }
   }
 
+  async function generatePreview() {
+    if (testSteps.length === 0) return;
+    try {
+      const res = await api.post<{ data: { code: string } }>("/suites/generate-code", {
+        steps: testSteps,
+        suiteName: name,
+      });
+      setGeneratedCode(res.data.code);
+      setShowPreview(true);
+    } catch (err) {
+      console.error("Failed to generate code:", err);
+    }
+  }
+
   async function handleSave() {
     setSaving(true);
     try {
-      await api.put(`/suites/${suiteId}`, {
+      const payload: Record<string, unknown> = {
         name,
         description: description || undefined,
-        fileContent: code,
-      });
+        testMode,
+      };
+      if (testMode === "nocode") {
+        payload.testSteps = testSteps;
+        const res = await api.post<{ data: { code: string } }>("/suites/generate-code", {
+          steps: testSteps,
+          suiteName: name,
+        });
+        payload.fileContent = res.data.code;
+      } else {
+        payload.fileContent = code;
+      }
+      await api.put(`/suites/${suiteId}`, payload);
       setSaved(true);
       if (savedTimer.current) clearTimeout(savedTimer.current);
       savedTimer.current = setTimeout(() => setSaved(false), 2000);
@@ -159,14 +200,47 @@ export function SuiteEditorPage() {
         </Link>
         <div className="h-6 w-px bg-border" />
         <div className="flex items-center gap-2">
-          <FileCode2 className="h-5 w-5 text-primary" />
+          {testMode === "code" ? (
+            <FileCode2 className="h-5 w-5 text-primary" />
+          ) : (
+            <MousePointer className="h-5 w-5 text-primary" />
+          )}
           <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
             className="h-8 w-64 border-transparent bg-transparent text-lg font-semibold hover:border-border focus:border-border"
           />
         </div>
+
+        {/* Mode toggle */}
+        <div className="flex gap-0.5 rounded-lg border border-border bg-muted/30 p-0.5">
+          <button
+            onClick={() => setTestMode("code")}
+            className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              testMode === "code" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Code2 className="h-3.5 w-3.5" />
+            Code
+          </button>
+          <button
+            onClick={() => setTestMode("nocode")}
+            className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              testMode === "nocode" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <MousePointer className="h-3.5 w-3.5" />
+            No-Code
+          </button>
+        </div>
+
         <div className="ml-auto flex gap-2">
+          {testMode === "nocode" && (
+            <Button variant="outline" onClick={generatePreview} disabled={testSteps.length === 0}>
+              <Eye className="mr-2 h-4 w-4" />
+              Preview Code
+            </Button>
+          )}
           <Button variant="outline" onClick={handleSave} disabled={saving}>
             {saving ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -231,32 +305,82 @@ export function SuiteEditorPage() {
 
       <div className="flex min-h-0 flex-1 gap-4">
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border">
-          <div className="flex items-center justify-between border-b border-border bg-muted/30 px-4 py-2">
-            <span className="text-sm font-medium">test.spec.ts</span>
-            <Badge variant="outline" className="text-xs">
-              TypeScript
-            </Badge>
-          </div>
-          <div className="min-h-0 flex-1">
-            <Editor
-              height="100%"
-              language="typescript"
-              theme="vs-dark"
-              value={code}
-              onChange={(value) => setCode(value || "")}
-              options={{
-                minimap: { enabled: false },
-                fontSize: 14,
-                lineNumbers: "on",
-                scrollBeyondLastLine: false,
-                automaticLayout: true,
-                tabSize: 2,
-                wordWrap: "on",
-                padding: { top: 12 },
-              }}
-            />
-          </div>
+          {testMode === "code" ? (
+            <>
+              <div className="flex items-center justify-between border-b border-border bg-muted/30 px-4 py-2">
+                <span className="text-sm font-medium">test.spec.ts</span>
+                <Badge variant="outline" className="text-xs">
+                  TypeScript
+                </Badge>
+              </div>
+              <div className="min-h-0 flex-1">
+                <Editor
+                  height="100%"
+                  language="typescript"
+                  theme="vs-dark"
+                  value={code}
+                  onChange={(value) => setCode(value || "")}
+                  options={{
+                    minimap: { enabled: false },
+                    fontSize: 14,
+                    lineNumbers: "on",
+                    scrollBeyondLastLine: false,
+                    automaticLayout: true,
+                    tabSize: 2,
+                    wordWrap: "on",
+                    padding: { top: 12 },
+                  }}
+                />
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="flex items-center justify-between border-b border-border bg-muted/30 px-4 py-2">
+                <div className="flex items-center gap-2">
+                  <MousePointer className="h-4 w-4 text-primary" />
+                  <span className="text-sm font-medium">No-Code Test Builder</span>
+                </div>
+                <Badge variant="outline" className="text-xs">
+                  {testSteps.length} step{testSteps.length !== 1 ? "s" : ""}
+                </Badge>
+              </div>
+              <div className="min-h-0 flex-1">
+                <NoCodeBuilder steps={testSteps} onChange={setTestSteps} />
+              </div>
+            </>
+          )}
         </div>
+
+        {/* Code preview panel for no-code mode */}
+        {testMode === "nocode" && showPreview && generatedCode && (
+          <div className="flex w-96 min-h-0 flex-col overflow-hidden rounded-lg border border-border">
+            <div className="flex items-center justify-between border-b border-border bg-muted/30 px-4 py-2">
+              <span className="text-sm font-medium">Generated Code</span>
+              <button onClick={() => setShowPreview(false)} className="text-xs text-muted-foreground hover:text-foreground">
+                Close
+              </button>
+            </div>
+            <div className="min-h-0 flex-1">
+              <Editor
+                height="100%"
+                language="typescript"
+                theme="vs-dark"
+                value={generatedCode}
+                options={{
+                  readOnly: true,
+                  minimap: { enabled: false },
+                  fontSize: 13,
+                  lineNumbers: "on",
+                  scrollBeyondLastLine: false,
+                  automaticLayout: true,
+                  tabSize: 2,
+                  wordWrap: "on",
+                  padding: { top: 12 },
+                }}
+              />
+            </div>
+          </div>
+        )}
 
         <div className="w-72 space-y-4 overflow-y-auto">
           <Card>

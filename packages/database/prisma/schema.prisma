@@ -143,8 +143,10 @@ model TestSuite {
   projectId   String   @map("project_id")
   name        String
   description String?
+  testMode    String   @default("code") @map("test_mode")
   filePath    String?  @map("file_path")
   fileContent String?  @map("file_content")
+  testSteps   String?  @map("test_steps")
   config      String?
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")

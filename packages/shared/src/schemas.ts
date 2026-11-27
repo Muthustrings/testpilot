@@ -10,7 +10,11 @@ export const registerSchema = z.object({
     .regex(/[0-9]/, "Password must contain a number"),
   firstName: z.string().min(1, "First name is required").max(50),
   lastName: z.string().min(1, "Last name is required").max(50),
-  organizationName: z.string().min(1, "Organization name is required").max(100).optional(),
+  organizationName: z
+    .string()
+    .max(100)
+    .optional()
+    .transform((val) => (val === "" ? undefined : val)),
 });
 
 export const loginSchema = z.object({

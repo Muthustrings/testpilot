@@ -4,6 +4,7 @@ import { createTestSuiteSchema } from "@testpilot/shared";
 import { authenticate } from "../middleware/auth.js";
 import { validate } from "../middleware/validate.js";
 import { AppError } from "../middleware/error.js";
+import { generateCodeFromSteps, type TestStep } from "../services/codeGenerator.js";
 
 const router = Router();
 router.use(authenticate);
@@ -31,7 +32,9 @@ router.post("/projects/:projectId/suites", validate(createTestSuiteSchema), asyn
       projectId: req.params.projectId,
       name: req.body.name,
       description: req.body.description,
+      testMode: req.body.testMode || "code",
       fileContent: req.body.fileContent,
+      testSteps: req.body.testSteps ? JSON.stringify(req.body.testSteps) : undefined,
     },
   });
 
@@ -69,11 +72,22 @@ router.put("/suites/:id", async (req: Request, res: Response) => {
     data: {
       name: req.body.name,
       description: req.body.description,
+      testMode: req.body.testMode,
       fileContent: req.body.fileContent,
+      testSteps: req.body.testSteps !== undefined ? JSON.stringify(req.body.testSteps) : undefined,
     },
   });
 
   res.json({ success: true, data: updated });
+});
+
+router.post("/suites/generate-code", async (req: Request, res: Response) => {
+  const { steps, suiteName } = req.body;
+  if (!steps || !Array.isArray(steps)) {
+    throw new AppError(400, "steps array is required");
+  }
+  const code = generateCodeFromSteps(steps as TestStep[], suiteName || "Untitled");
+  res.json({ success: true, data: { code } });
 });
 
 router.delete("/suites/:id", async (req: Request, res: Response) => {

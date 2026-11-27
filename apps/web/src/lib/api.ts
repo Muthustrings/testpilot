@@ -44,6 +44,10 @@ class ApiClient {
     const data = await res.json();
 
     if (!res.ok) {
+      if (data.details && Array.isArray(data.details) && data.details.length > 0) {
+        const detailsMsg = data.details.map((d: any) => `${d.field ? d.field + ': ' : ''}${d.message}`).join(', ');
+        throw new Error(detailsMsg || data.error || `Request failed: ${res.status}`);
+      }
       throw new Error(data.error || `Request failed: ${res.status}`);
     }
 
