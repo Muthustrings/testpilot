@@ -8,6 +8,10 @@ import { RegisterPage } from "@/pages/Register";
 import { DashboardPage } from "@/pages/Dashboard";
 import { ProjectsPage } from "@/pages/Projects";
 import { PlaceholderPage } from "@/pages/Placeholder";
+import { TestSuitesPage } from "@/pages/TestSuites";
+import { SuiteEditorPage } from "@/pages/SuiteEditor";
+import { TestRunDetailPage } from "@/pages/TestRunDetail";
+import { AutomationPage } from "@/pages/Automation";
 import { Loader2 } from "lucide-react";
 
 const queryClient = new QueryClient({
@@ -92,9 +96,12 @@ export default function App() {
           >
             <Route path="/" element={<DashboardPage />} />
             <Route path="/projects" element={<ProjectsPage />} />
-            <Route path="/projects/:id" element={<PlaceholderPage title="Project Details" />} />
+            <Route path="/projects/:projectId/suites" element={<TestSuitesPage />} />
+            <Route path="/projects/:projectId/suites/:suiteId" element={<SuiteEditorPage />} />
+            <Route path="/projects/:projectId/suites/:suiteId/run" element={<SuiteEditorPage />} />
+            <Route path="/test-runs/:runId" element={<TestRunDetailPage />} />
             <Route path="/browser-lab" element={<PlaceholderPage title="Browser Lab" />} />
-            <Route path="/automation" element={<PlaceholderPage title="Automation" />} />
+            <Route path="/automation" element={<AutomationPage />} />
             <Route path="/test-history" element={<PlaceholderPage title="Test History" />} />
             <Route path="/reports" element={<PlaceholderPage title="Reports" />} />
             <Route path="/visual-testing" element={<PlaceholderPage title="Visual Testing" />} />

@@ -1,0 +1,273 @@
+import { useState, useEffect, useRef } from "react";
+import { useParams, Link, useNavigate } from "react-router-dom";
+import Editor from "@monaco-editor/react";
+import { api } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import {
+  ArrowLeft,
+  Save,
+  Play,
+  Loader2,
+  CheckCircle2,
+  FileCode2,
+} from "lucide-react";
+
+const DEFAULT_TEST_TEMPLATE = `// TestPilot Cloud — Playwright Test
+// Use page, context, and expect in your tests.
+// Each test() block runs independently.
+
+test('Homepage loads successfully', async ({ page }) => {
+  await page.goto('https://example.com');
+  const title = await page.title();
+  expect(title).toContain('Example');
+});
+
+test('Page has heading', async ({ page }) => {
+  await page.goto('https://example.com');
+  const heading = await page.locator('h1').textContent();
+  expect(heading).toContain('Example Domain');
+});
+`;
+
+interface Suite {
+  id: string;
+  name: string;
+  description: string | null;
+  fileContent: string | null;
+  projectId: string;
+  createdAt: string;
+  updatedAt: string;
+  _count: { testCases: number; testRuns: number };
+  testRuns: Array<{
+    id: string;
+    status: string;
+    browser: string;
+    createdAt: string;
+    passedTests: number;
+    failedTests: number;
+  }>;
+}
+
+export function SuiteEditorPage() {
+  const { projectId, suiteId } = useParams<{ projectId: string; suiteId: string }>();
+  const navigate = useNavigate();
+  const [suite, setSuite] = useState<Suite | null>(null);
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [code, setCode] = useState(DEFAULT_TEST_TEMPLATE);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [running, setRunning] = useState(false);
+  const savedTimer = useRef<ReturnType<typeof setTimeout>>();
+
+  useEffect(() => {
+    loadSuite();
+  }, [suiteId]);
+
+  async function loadSuite() {
+    setLoading(true);
+    try {
+      const res = await api.get<{ data: Suite }>(`/suites/${suiteId}`);
+      setSuite(res.data);
+      setName(res.data.name);
+      setDescription(res.data.description || "");
+      setCode(res.data.fileContent || DEFAULT_TEST_TEMPLATE);
+    } catch (err) {
+      console.error("Failed to load suite:", err);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleSave() {
+    setSaving(true);
+    try {
+      await api.put(`/suites/${suiteId}`, {
+        name,
+        description: description || undefined,
+        fileContent: code,
+      });
+      setSaved(true);
+      if (savedTimer.current) clearTimeout(savedTimer.current);
+      savedTimer.current = setTimeout(() => setSaved(false), 2000);
+    } catch (err) {
+      console.error("Failed to save suite:", err);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleRun() {
+    await handleSave();
+    setRunning(true);
+    try {
+      const res = await api.post<{ data: { id: string } }>("/test-runs", {
+        suiteId,
+        browser: "chromium",
+      });
+      navigate(`/test-runs/${res.data.id}`);
+    } catch (err) {
+      console.error("Failed to start run:", err);
+      setRunning(false);
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex h-64 items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-[calc(100vh-4rem)] flex-col gap-4">
+      <div className="flex items-center gap-3">
+        <Link to={`/projects/${projectId}/suites`}>
+          <Button variant="ghost" size="sm">
+            <ArrowLeft className="mr-1 h-4 w-4" />
+            Suites
+          </Button>
+        </Link>
+        <div className="h-6 w-px bg-border" />
+        <div className="flex items-center gap-2">
+          <FileCode2 className="h-5 w-5 text-primary" />
+          <Input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="h-8 w-64 border-transparent bg-transparent text-lg font-semibold hover:border-border focus:border-border"
+          />
+        </div>
+        <div className="ml-auto flex gap-2">
+          <Button variant="outline" onClick={handleSave} disabled={saving}>
+            {saving ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : saved ? (
+              <CheckCircle2 className="mr-2 h-4 w-4 text-green-500" />
+            ) : (
+              <Save className="mr-2 h-4 w-4" />
+            )}
+            {saved ? "Saved" : "Save"}
+          </Button>
+          <Button onClick={handleRun} disabled={running}>
+            {running ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Play className="mr-2 h-4 w-4" />
+            )}
+            Run Tests
+          </Button>
+        </div>
+      </div>
+
+      <div className="flex min-h-0 flex-1 gap-4">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border">
+          <div className="flex items-center justify-between border-b border-border bg-muted/30 px-4 py-2">
+            <span className="text-sm font-medium">test.spec.ts</span>
+            <Badge variant="outline" className="text-xs">
+              TypeScript
+            </Badge>
+          </div>
+          <div className="min-h-0 flex-1">
+            <Editor
+              height="100%"
+              language="typescript"
+              theme="vs-dark"
+              value={code}
+              onChange={(value) => setCode(value || "")}
+              options={{
+                minimap: { enabled: false },
+                fontSize: 14,
+                lineNumbers: "on",
+                scrollBeyondLastLine: false,
+                automaticLayout: true,
+                tabSize: 2,
+                wordWrap: "on",
+                padding: { top: 12 },
+              }}
+            />
+          </div>
+        </div>
+
+        <div className="w-72 space-y-4 overflow-y-auto">
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm">Description</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <textarea
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="What does this test suite cover?"
+                className="h-20 w-full resize-none rounded-md border border-border bg-transparent px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+              />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm">Recent Runs</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {suite?.testRuns && suite.testRuns.length > 0 ? (
+                <div className="space-y-2">
+                  {suite.testRuns.map((run) => (
+                    <Link
+                      key={run.id}
+                      to={`/test-runs/${run.id}`}
+                      className="flex items-center gap-2 rounded-md p-2 text-xs transition-colors hover:bg-muted"
+                    >
+                      <Badge
+                        variant={
+                          run.status === "PASSED"
+                            ? "success"
+                            : run.status === "FAILED"
+                              ? "destructive"
+                              : "default"
+                        }
+                        className="text-[10px]"
+                      >
+                        {run.status}
+                      </Badge>
+                      <span className="text-muted-foreground">
+                        {run.browser}
+                      </span>
+                      <span className="ml-auto text-muted-foreground">
+                        {new Date(run.createdAt).toLocaleDateString()}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  No runs yet. Click "Run Tests" to execute.
+                </p>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm">Quick Help</CardTitle>
+            </CardHeader>
+            <CardContent className="text-xs text-muted-foreground space-y-2">
+              <p>
+                Write Playwright tests using the <code>test()</code> function.
+                Each test receives <code>page</code> and <code>context</code>.
+              </p>
+              <p>
+                Use <code>expect()</code> for assertions:
+                <code>toBe</code>, <code>toContain</code>,{" "}
+                <code>toBeTruthy</code>.
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}

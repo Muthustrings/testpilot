@@ -148,7 +148,7 @@ export function ProjectsPage() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {projects.map((project) => (
-            <Link key={project.id} to={`/projects/${project.id}`}>
+            <Link key={project.id} to={`/projects/${project.id}/suites`}>
               <Card className="transition-colors hover:border-primary/50">
                 <CardHeader className="pb-3">
                   <div className="flex items-start justify-between">

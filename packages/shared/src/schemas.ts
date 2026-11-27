@@ -34,7 +34,7 @@ export const createTestSuiteSchema = z.object({
 
 export const createTestRunSchema = z.object({
   suiteId: z.string().uuid(),
-  browser: z.enum(["CHROMIUM", "FIREFOX", "WEBKIT"]),
+  browser: z.string().min(1),
   environmentId: z.string().uuid().optional(),
   config: z
     .object({

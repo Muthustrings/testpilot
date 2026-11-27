@@ -4,6 +4,7 @@ import { createTestRunSchema } from "@testpilot/shared";
 import { authenticate } from "../middleware/auth.js";
 import { validate } from "../middleware/validate.js";
 import { AppError } from "../middleware/error.js";
+import { enqueueRun, cancelRun } from "../services/executor.js";
 
 const router = Router();
 router.use(authenticate);
@@ -27,11 +28,11 @@ router.post("/", validate(createTestRunSchema), async (req: Request, res: Respon
       browser,
       environmentId,
       status: "PENDING",
-      config: config || {},
+      config: config ? JSON.stringify(config) : null,
     },
   });
 
-  // TODO: Enqueue job to BullMQ in Phase 2
+  enqueueRun(run.id);
 
   res.status(201).json({ success: true, data: run });
 });
@@ -106,6 +107,8 @@ router.post("/:id/cancel", async (req: Request, res: Response) => {
   if (!["PENDING", "QUEUED", "RUNNING"].includes(run.status)) {
     throw new AppError(400, "Test run cannot be cancelled in its current state");
   }
+
+  cancelRun(req.params.id);
 
   const updated = await prisma.testRun.update({
     where: { id: req.params.id },
