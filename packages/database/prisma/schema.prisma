@@ -193,6 +193,7 @@ model TestRun {
   completedAt     DateTime? @map("completed_at")
   errorMessage    String?   @map("error_message")
   config          String?
+  batchId         String?   @map("batch_id")
   workerId        String?   @map("worker_id")
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
@@ -205,6 +206,7 @@ model TestRun {
   logs        ExecutionLog[]
 
   @@index([projectId, status])
+  @@index([batchId])
   @@index([createdAt])
   @@map("test_runs")
 }

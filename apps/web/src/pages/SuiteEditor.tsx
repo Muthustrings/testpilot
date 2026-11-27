@@ -13,6 +13,8 @@ import {
   Loader2,
   CheckCircle2,
   FileCode2,
+  Globe,
+  ChevronDown,
 } from "lucide-react";
 
 const DEFAULT_TEST_TEMPLATE = `// TestPilot Cloud — Playwright Test
@@ -62,7 +64,21 @@ export function SuiteEditorPage() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [running, setRunning] = useState(false);
+  const [selectedBrowsers, setSelectedBrowsers] = useState<string[]>(["chromium"]);
+  const [showBrowserMenu, setShowBrowserMenu] = useState(false);
   const savedTimer = useRef<ReturnType<typeof setTimeout>>();
+
+  const BROWSERS = [
+    { id: "chromium", label: "Chromium", icon: "🌐" },
+    { id: "firefox", label: "Firefox", icon: "🦊" },
+    { id: "webkit", label: "WebKit", icon: "🧭" },
+  ];
+
+  function toggleBrowser(id: string) {
+    setSelectedBrowsers((prev) =>
+      prev.includes(id) ? (prev.length > 1 ? prev.filter((b) => b !== id) : prev) : [...prev, id],
+    );
+  }
 
   useEffect(() => {
     loadSuite();
@@ -105,11 +121,19 @@ export function SuiteEditorPage() {
     await handleSave();
     setRunning(true);
     try {
-      const res = await api.post<{ data: { id: string } }>("/test-runs", {
-        suiteId,
-        browser: "chromium",
-      });
-      navigate(`/test-runs/${res.data.id}`);
+      if (selectedBrowsers.length === 1) {
+        const res = await api.post<{ data: { id: string } }>("/test-runs", {
+          suiteId,
+          browser: selectedBrowsers[0],
+        });
+        navigate(`/test-runs/${res.data.id}`);
+      } else {
+        const res = await api.post<{ data: { batchId: string } }>("/test-runs/batch", {
+          suiteId,
+          browsers: selectedBrowsers,
+        });
+        navigate(`/test-runs/batch/${res.data.batchId}`);
+      }
     } catch (err) {
       console.error("Failed to start run:", err);
       setRunning(false);
@@ -153,14 +177,55 @@ export function SuiteEditorPage() {
             )}
             {saved ? "Saved" : "Save"}
           </Button>
-          <Button onClick={handleRun} disabled={running}>
-            {running ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <Play className="mr-2 h-4 w-4" />
+          <div className="relative">
+            <div className="flex">
+              <Button onClick={handleRun} disabled={running} className="rounded-r-none">
+                {running ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Play className="mr-2 h-4 w-4" />
+                )}
+                Run on {selectedBrowsers.length === 1 ? selectedBrowsers[0] : `${selectedBrowsers.length} browsers`}
+              </Button>
+              <Button
+                variant="default"
+                size="icon"
+                className="rounded-l-none border-l border-primary-foreground/20"
+                onClick={() => setShowBrowserMenu(!showBrowserMenu)}
+              >
+                <ChevronDown className="h-4 w-4" />
+              </Button>
+            </div>
+            {showBrowserMenu && (
+              <div className="absolute right-0 top-full z-50 mt-1 w-48 rounded-md border border-border bg-popover p-1 shadow-lg">
+                {BROWSERS.map((b) => (
+                  <label
+                    key={b.id}
+                    className="flex cursor-pointer items-center gap-2 rounded px-3 py-2 text-sm hover:bg-muted"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selectedBrowsers.includes(b.id)}
+                      onChange={() => toggleBrowser(b.id)}
+                      className="h-4 w-4 rounded border-border"
+                    />
+                    <span>{b.icon}</span>
+                    <span>{b.label}</span>
+                  </label>
+                ))}
+                <div className="my-1 border-t border-border" />
+                <button
+                  className="w-full rounded px-3 py-2 text-left text-sm text-primary hover:bg-muted"
+                  onClick={() => {
+                    setSelectedBrowsers(BROWSERS.map((b) => b.id));
+                    setShowBrowserMenu(false);
+                  }}
+                >
+                  Select All
+                </button>
+              </div>
             )}
-            Run Tests
-          </Button>
+          </div>
         </div>
       </div>
 

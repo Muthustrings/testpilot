@@ -18,31 +18,55 @@ interface ExecutionJob {
   config?: Record<string, unknown>;
 }
 
+const MAX_CONCURRENCY = 3;
+let runningCount = 0;
+const pendingQueue: string[] = [];
 const activeJobs = new Map<string, { cancel: () => void }>();
 
-export async function enqueueRun(runId: string) {
-  const run = await prisma.testRun.findUnique({
-    where: { id: runId },
-    include: { suite: true },
-  });
-
-  if (!run || !run.suite.fileContent) {
-    await prisma.testRun.update({
-      where: { id: runId },
-      data: { status: "FAILED", errorMessage: "No test content found in suite", completedAt: new Date() },
-    });
-    return;
+function tryDequeue() {
+  while (pendingQueue.length > 0 && runningCount < MAX_CONCURRENCY) {
+    const nextId = pendingQueue.shift()!;
+    startRun(nextId);
   }
+}
 
-  const job: ExecutionJob = {
-    runId: run.id,
-    suiteId: run.suiteId,
-    browser: run.browser,
-    fileContent: run.suite.fileContent,
-    config: run.config ? JSON.parse(run.config as string) : undefined,
-  };
+async function startRun(runId: string) {
+  runningCount++;
+  try {
+    const run = await prisma.testRun.findUnique({
+      where: { id: runId },
+      include: { suite: true },
+    });
 
-  executeJob(job);
+    if (!run || !run.suite.fileContent) {
+      await prisma.testRun.update({
+        where: { id: runId },
+        data: { status: "FAILED", errorMessage: "No test content found in suite", completedAt: new Date() },
+      });
+      return;
+    }
+
+    const job: ExecutionJob = {
+      runId: run.id,
+      suiteId: run.suiteId,
+      browser: run.browser,
+      fileContent: run.suite.fileContent,
+      config: run.config ? JSON.parse(run.config as string) : undefined,
+    };
+
+    await executeJob(job);
+  } finally {
+    runningCount--;
+    tryDequeue();
+  }
+}
+
+export function enqueueRun(runId: string) {
+  if (runningCount < MAX_CONCURRENCY) {
+    startRun(runId);
+  } else {
+    pendingQueue.push(runId);
+  }
 }
 
 async function executeJob(job: ExecutionJob) {

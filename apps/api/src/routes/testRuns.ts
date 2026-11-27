@@ -1,4 +1,5 @@
 import { Router, Request, Response } from "express";
+import { randomUUID } from "crypto";
 import { prisma } from "@testpilot/database";
 import { createTestRunSchema } from "@testpilot/shared";
 import { authenticate } from "../middleware/auth.js";
@@ -35,6 +36,76 @@ router.post("/", validate(createTestRunSchema), async (req: Request, res: Respon
   enqueueRun(run.id);
 
   res.status(201).json({ success: true, data: run });
+});
+
+router.post("/batch", async (req: Request, res: Response) => {
+  const { suiteId, browsers, environmentId, config } = req.body;
+
+  if (!suiteId || !browsers || !Array.isArray(browsers) || browsers.length === 0) {
+    throw new AppError(400, "suiteId and browsers[] are required");
+  }
+
+  const suite = await prisma.testSuite.findUnique({
+    where: { id: suiteId },
+    include: { project: true },
+  });
+
+  if (!suite) {
+    throw new AppError(404, "Test suite not found");
+  }
+
+  const batchId = randomUUID();
+  const runs = [];
+
+  for (const browser of browsers) {
+    const run = await prisma.testRun.create({
+      data: {
+        projectId: suite.projectId,
+        suiteId,
+        browser,
+        environmentId,
+        status: "PENDING",
+        config: config ? JSON.stringify(config) : null,
+        batchId,
+      },
+    });
+    runs.push(run);
+  }
+
+  for (const run of runs) {
+    enqueueRun(run.id);
+  }
+
+  res.status(201).json({ success: true, data: { batchId, runs } });
+});
+
+router.get("/batch/:batchId", async (req: Request, res: Response) => {
+  const runs = await prisma.testRun.findMany({
+    where: { batchId: req.params.batchId },
+    include: {
+      suite: { select: { name: true } },
+      project: { select: { name: true, projectCode: true } },
+      testResults: { orderBy: { createdAt: "asc" } },
+      logs: { orderBy: { timestamp: "asc" }, take: 100 },
+    },
+    orderBy: { browser: "asc" },
+  });
+
+  if (runs.length === 0) {
+    throw new AppError(404, "Batch not found");
+  }
+
+  const allDone = runs.every((r) => ["PASSED", "FAILED", "CANCELLED"].includes(r.status));
+  const anyFailed = runs.some((r) => r.status === "FAILED");
+
+  res.json({
+    success: true,
+    data: {
+      batchId: req.params.batchId,
+      status: allDone ? (anyFailed ? "FAILED" : "PASSED") : "RUNNING",
+      runs,
+    },
+  });
 });
 
 router.get("/", async (req: Request, res: Response) => {
