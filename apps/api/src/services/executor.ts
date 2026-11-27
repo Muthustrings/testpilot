@@ -3,6 +3,7 @@ import { chromium, firefox, webkit, type Browser, type BrowserType } from "playw
 import path from "path";
 import fs from "fs/promises";
 import { env } from "../config/env.js";
+import { saveScreenshot } from "./visualCompare.js";
 
 const BROWSERS: Record<string, BrowserType> = {
   chromium,
@@ -12,6 +13,7 @@ const BROWSERS: Record<string, BrowserType> = {
 
 interface ExecutionJob {
   runId: string;
+  projectId: string;
   suiteId: string;
   browser: string;
   fileContent: string;
@@ -48,6 +50,7 @@ async function startRun(runId: string) {
 
     const job: ExecutionJob = {
       runId: run.id,
+      projectId: run.projectId,
       suiteId: run.suiteId,
       browser: run.browser,
       fileContent: run.suite.fileContent,
@@ -107,7 +110,7 @@ async function executeJob(job: ExecutionJob) {
       return;
     }
 
-    const results = await runPlaywrightTests(browser, fileContent, runId);
+    const results = await runPlaywrightTests(browser, fileContent, runId, job.projectId, browserName);
 
     if (cancelled) {
       await prisma.testRun.update({
@@ -180,6 +183,8 @@ async function runPlaywrightTests(
   browser: Browser,
   fileContent: string,
   runId: string,
+  projectId: string,
+  browserName: string,
 ): Promise<TestResultData[]> {
   const results: TestResultData[] = [];
   const context = await browser.newContext();
@@ -218,17 +223,39 @@ async function runPlaywrightTests(
             setTimeout(() => reject(new Error("Test timeout")), env.EXECUTION_TIMEOUT_MS),
           ),
         ]);
-        results.push({ title: block.title, status: "PASSED", durationMs: Date.now() - start });
-        await addLog(runId, "INFO", `✓ ${block.title} (${Date.now() - start}ms)`);
+        const duration = Date.now() - start;
+        results.push({ title: block.title, status: "PASSED", durationMs: duration });
+        await addLog(runId, "INFO", `✓ ${block.title} (${duration}ms)`);
+        try {
+          const screenshotBuf = await page.screenshot({ fullPage: true });
+          const url = page.url();
+          const slug = block.title.replace(/[^a-zA-Z0-9]/g, "-").slice(0, 60);
+          await saveScreenshot(projectId, screenshotBuf, {
+            browser: browserName,
+            url,
+            filename: `${runId}-${slug}-pass.png`,
+          });
+        } catch { /* screenshot capture is best-effort */ }
       } catch (err: any) {
+        const failDuration = Date.now() - start;
         results.push({
           title: block.title,
           status: "FAILED",
-          durationMs: Date.now() - start,
+          durationMs: failDuration,
           errorMessage: err.message,
           errorStack: err.stack,
         });
         await addLog(runId, "ERROR", `✗ ${block.title}: ${err.message}`);
+        try {
+          const screenshotBuf = await page.screenshot({ fullPage: true });
+          const url = page.url();
+          const slug = block.title.replace(/[^a-zA-Z0-9]/g, "-").slice(0, 60);
+          await saveScreenshot(projectId, screenshotBuf, {
+            browser: browserName,
+            url,
+            filename: `${runId}-${slug}-fail.png`,
+          });
+        } catch { /* screenshot capture is best-effort */ }
       }
     }
   }

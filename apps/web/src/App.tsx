@@ -15,6 +15,7 @@ import { AutomationPage } from "@/pages/Automation";
 import { BatchRunDetailPage } from "@/pages/BatchRunDetail";
 import { ReportsPage } from "@/pages/Reports";
 import { TestHistoryPage } from "@/pages/TestHistory";
+import { VisualTestingPage } from "@/pages/VisualTesting";
 import { Loader2 } from "lucide-react";
 
 const queryClient = new QueryClient({
@@ -108,7 +109,7 @@ export default function App() {
             <Route path="/automation" element={<AutomationPage />} />
             <Route path="/test-history" element={<TestHistoryPage />} />
             <Route path="/reports" element={<ReportsPage />} />
-            <Route path="/visual-testing" element={<PlaceholderPage title="Visual Testing" />} />
+            <Route path="/visual-testing" element={<VisualTestingPage />} />
             <Route path="/integrations" element={<PlaceholderPage title="Integrations" />} />
             <Route path="/team" element={<PlaceholderPage title="Team Management" />} />
             <Route path="/settings" element={<PlaceholderPage title="Settings" />} />

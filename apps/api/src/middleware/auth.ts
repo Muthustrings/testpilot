@@ -17,13 +17,19 @@ declare global {
 }
 
 export function authenticate(req: Request, res: Response, next: NextFunction): void {
+  let token: string | undefined;
+
   const header = req.headers.authorization;
-  if (!header?.startsWith("Bearer ")) {
+  if (header?.startsWith("Bearer ")) {
+    token = header.slice(7);
+  } else if (req.query.token && typeof req.query.token === "string") {
+    token = req.query.token;
+  }
+
+  if (!token) {
     res.status(401).json({ success: false, error: "Authentication required" });
     return;
   }
-
-  const token = header.slice(7);
   try {
     const payload = jwt.verify(token, env.JWT_SECRET) as AuthPayload;
     req.user = payload;
