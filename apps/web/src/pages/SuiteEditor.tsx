@@ -316,7 +316,7 @@ export function SuiteEditorPage() {
       </div>
 
       {showRecorder && testMode === "nocode" && (
-        <div className="flex min-h-0 flex-1 overflow-hidden rounded-lg border border-border">
+        <div className="min-h-0 flex-1 overflow-hidden rounded-lg border border-border">
           <BrowserRecorder
             onStepsRecorded={(recorded) => {
               setTestSteps((prev) => [...prev, ...recorded]);

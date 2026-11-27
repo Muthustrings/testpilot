@@ -162,6 +162,67 @@ export async function performAction(
       }
       break;
     }
+    case "assert_text": {
+      const text = payload.value || "";
+      const selector = payload.selector;
+      let actual = "";
+      if (selector) {
+        actual = await page.locator(selector).textContent().catch(() => "") || "";
+      } else {
+        actual = await page.evaluate(() => document.body.innerText).catch(() => "");
+      }
+      const passed = actual.includes(text);
+      step = {
+        id: crypto.randomUUID(),
+        action: "assert_text",
+        target: selector || undefined,
+        value: text,
+        description: `Assert text "${text}" ${passed ? "found" : "NOT found"}`,
+        timestamp: Date.now(),
+      };
+      break;
+    }
+    case "assert_visible": {
+      const selector = payload.selector || "";
+      let visible = false;
+      try {
+        visible = await page.locator(selector).isVisible();
+      } catch { /* element not found */ }
+      step = {
+        id: crypto.randomUUID(),
+        action: "assert_visible",
+        target: selector,
+        description: `Assert "${selector}" ${visible ? "is visible" : "NOT visible"}`,
+        timestamp: Date.now(),
+      };
+      break;
+    }
+    case "assert_title": {
+      const expected = payload.value || "";
+      const title = await page.title().catch(() => "");
+      const passed = title.includes(expected);
+      step = {
+        id: crypto.randomUUID(),
+        action: "assert_title",
+        value: expected,
+        description: `Assert title contains "${expected}" ${passed ? "(pass)" : "(fail)"}`,
+        timestamp: Date.now(),
+      };
+      break;
+    }
+    case "assert_url": {
+      const expected = payload.value || "";
+      const currentUrl = page.url();
+      const passed = currentUrl.includes(expected);
+      step = {
+        id: crypto.randomUUID(),
+        action: "assert_url",
+        value: expected,
+        description: `Assert URL contains "${expected}" ${passed ? "(pass)" : "(fail)"}`,
+        timestamp: Date.now(),
+      };
+      break;
+    }
   }
 
   if (step) {
