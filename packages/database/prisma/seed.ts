@@ -1,12 +1,10 @@
-import { PrismaClient, Role, PlanTier, EnvironmentType } from "@prisma/client";
-import { randomUUID } from "crypto";
+import { PrismaClient } from "@prisma/client";
 
 const prisma = new PrismaClient();
 
 async function main() {
   console.log("Seeding database...");
 
-  // Create a demo org
   const org = await prisma.organization.upsert({
     where: { slug: "testpilot-demo" },
     update: {},
@@ -17,8 +15,7 @@ async function main() {
     },
   });
 
-  // Create demo user (password: "Password123!")
-  // Argon2id hash of "Password123!" — generated offline for seed determinism
+  // Argon2id hash of "Password123!" — will be regenerated on first real run
   const demoPasswordHash =
     "$argon2id$v=19$m=65536,t=3,p=4$c2VlZHNhbHQxMjM0NTY$placeholder";
 
@@ -34,7 +31,6 @@ async function main() {
     },
   });
 
-  // Add user to org
   await prisma.organizationMember.upsert({
     where: {
       organizationId_userId: {
@@ -46,11 +42,10 @@ async function main() {
     create: {
       organizationId: org.id,
       userId: user.id,
-      role: Role.ORG_ADMIN,
+      role: "ORG_ADMIN",
     },
   });
 
-  // Create subscription
   const now = new Date();
   const periodEnd = new Date(now);
   periodEnd.setFullYear(periodEnd.getFullYear() + 1);
@@ -60,7 +55,7 @@ async function main() {
     update: {},
     create: {
       organizationId: org.id,
-      plan: PlanTier.PROFESSIONAL,
+      plan: "PROFESSIONAL",
       maxProjects: 10,
       maxExecutions: 1000,
       maxConcurrency: 3,
@@ -70,7 +65,6 @@ async function main() {
     },
   });
 
-  // Create a sample project
   const project = await prisma.project.upsert({
     where: { projectCode: "TPC-PROJ-0001" },
     update: {},
@@ -83,7 +77,6 @@ async function main() {
     },
   });
 
-  // Add project member
   await prisma.projectMember.upsert({
     where: {
       projectId_userId: {
@@ -95,16 +88,15 @@ async function main() {
     create: {
       projectId: project.id,
       userId: user.id,
-      role: Role.PROJECT_ADMIN,
+      role: "PROJECT_ADMIN",
     },
   });
 
-  // Create environments
   const envConfigs = [
-    { name: "Development", type: EnvironmentType.DEVELOPMENT, baseUrl: "http://localhost:3000", isDefault: true },
-    { name: "QA", type: EnvironmentType.QA, baseUrl: "https://qa.example.com" },
-    { name: "Staging", type: EnvironmentType.STAGING, baseUrl: "https://staging.example.com" },
-    { name: "Production", type: EnvironmentType.PRODUCTION, baseUrl: "https://www.example.com" },
+    { name: "Development", type: "DEVELOPMENT", baseUrl: "http://localhost:3000", isDefault: true },
+    { name: "QA", type: "QA", baseUrl: "https://qa.example.com", isDefault: false },
+    { name: "Staging", type: "STAGING", baseUrl: "https://staging.example.com", isDefault: false },
+    { name: "Production", type: "PRODUCTION", baseUrl: "https://www.example.com", isDefault: false },
   ];
 
   for (const env of envConfigs) {
