@@ -7,6 +7,9 @@ import {
   createRecorderSession,
   captureScreenshot,
   performAction,
+  inspectElementAtPoint,
+  highlightElement,
+  clearHighlight,
   getRecordedSteps,
   destroyRecorderSession,
   getSession,
@@ -41,20 +44,25 @@ export function setupRecorderWebSocket(server: Server) {
     let streamInterval: ReturnType<typeof setInterval> | undefined;
 
     try {
-      await createRecorderSession(sessionId, targetUrl);
+      const session = await createRecorderSession(sessionId, targetUrl);
 
-      send(ws, { type: "session_created", sessionId });
+      send(ws, {
+        type: "session_created",
+        sessionId,
+        initialSteps: session.steps,
+      });
 
+      // Stream frames to UI
       streamInterval = setInterval(async () => {
         try {
-          const session = getSession(sessionId);
-          if (!session) {
+          const currentSession = getSession(sessionId);
+          if (!currentSession) {
             if (streamInterval) clearInterval(streamInterval);
             return;
           }
           const screenshot = await captureScreenshot(sessionId);
-          const pageUrl = session.page.url();
-          const pageTitle = await session.page.title().catch(() => "");
+          const pageUrl = currentSession.page.url();
+          const pageTitle = await currentSession.page.title().catch(() => "");
           send(ws, {
             type: "frame",
             image: screenshot.toString("base64"),
@@ -62,9 +70,9 @@ export function setupRecorderWebSocket(server: Server) {
             title: pageTitle,
           });
         } catch {
-          // ignore frame errors
+          // ignore frame errors during navigation
         }
-      }, 300);
+      }, 250);
 
       ws.on("message", async (data) => {
         try {
@@ -78,11 +86,35 @@ export function setupRecorderWebSocket(server: Server) {
               }
               break;
             }
+
+            case "inspect": {
+              if (msg.x !== undefined && msg.y !== undefined) {
+                const elementInfo = await inspectElementAtPoint(sessionId, msg.x, msg.y);
+                send(ws, { type: "element_inspected", element: elementInfo });
+              }
+              break;
+            }
+
+            case "highlight": {
+              if (msg.x !== undefined && msg.y !== undefined) {
+                const res = await highlightElement(sessionId, msg.x, msg.y);
+                send(ws, { type: "element_highlighted", ...res });
+              }
+              break;
+            }
+
+            case "clear_highlight": {
+              await clearHighlight(sessionId);
+              send(ws, { type: "highlight_cleared" });
+              break;
+            }
+
             case "get_steps": {
               const steps = getRecordedSteps(sessionId);
               send(ws, { type: "steps", steps });
               break;
             }
+
             case "navigate": {
               const step = await performAction(sessionId, "navigate", { url: msg.url });
               if (step) {
@@ -90,6 +122,7 @@ export function setupRecorderWebSocket(server: Server) {
               }
               break;
             }
+
             case "stop": {
               const steps = await destroyRecorderSession(sessionId);
               if (streamInterval) clearInterval(streamInterval);

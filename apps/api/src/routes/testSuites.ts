@@ -6,12 +6,13 @@ import { validate } from "../middleware/validate.js";
 import { AppError } from "../middleware/error.js";
 import { generateCodeFromSteps, type TestStep } from "../services/codeGenerator.js";
 
-const router = Router();
+const router: ReturnType<typeof Router> = Router();
 router.use(authenticate);
 
 router.get("/projects/:projectId/suites", async (req: Request, res: Response) => {
+  const projectId = req.params.projectId as string;
   const suites = await prisma.testSuite.findMany({
-    where: { projectId: req.params.projectId },
+    where: { projectId },
     include: {
       _count: { select: { testCases: true, testRuns: true } },
     },
@@ -22,14 +23,15 @@ router.get("/projects/:projectId/suites", async (req: Request, res: Response) =>
 });
 
 router.post("/projects/:projectId/suites", validate(createTestSuiteSchema), async (req: Request, res: Response) => {
-  const project = await prisma.project.findUnique({ where: { id: req.params.projectId } });
+  const projectId = req.params.projectId as string;
+  const project = await prisma.project.findUnique({ where: { id: projectId } });
   if (!project) {
     throw new AppError(404, "Project not found");
   }
 
   const suite = await prisma.testSuite.create({
     data: {
-      projectId: req.params.projectId,
+      projectId,
       name: req.body.name,
       description: req.body.description,
       testMode: req.body.testMode || "code",
@@ -42,8 +44,9 @@ router.post("/projects/:projectId/suites", validate(createTestSuiteSchema), asyn
 });
 
 router.get("/suites/:id", async (req: Request, res: Response) => {
+  const id = req.params.id as string;
   const suite = await prisma.testSuite.findUnique({
-    where: { id: req.params.id },
+    where: { id },
     include: {
       testCases: true,
       testRuns: {
@@ -62,13 +65,14 @@ router.get("/suites/:id", async (req: Request, res: Response) => {
 });
 
 router.put("/suites/:id", async (req: Request, res: Response) => {
-  const suite = await prisma.testSuite.findUnique({ where: { id: req.params.id } });
+  const id = req.params.id as string;
+  const suite = await prisma.testSuite.findUnique({ where: { id } });
   if (!suite) {
     throw new AppError(404, "Test suite not found");
   }
 
   const updated = await prisma.testSuite.update({
-    where: { id: req.params.id },
+    where: { id },
     data: {
       name: req.body.name,
       description: req.body.description,
@@ -91,12 +95,13 @@ router.post("/suites/generate-code", async (req: Request, res: Response) => {
 });
 
 router.delete("/suites/:id", async (req: Request, res: Response) => {
-  const suite = await prisma.testSuite.findUnique({ where: { id: req.params.id } });
+  const id = req.params.id as string;
+  const suite = await prisma.testSuite.findUnique({ where: { id } });
   if (!suite) {
     throw new AppError(404, "Test suite not found");
   }
 
-  await prisma.testSuite.delete({ where: { id: req.params.id } });
+  await prisma.testSuite.delete({ where: { id } });
   res.json({ success: true, message: "Test suite deleted" });
 });
 

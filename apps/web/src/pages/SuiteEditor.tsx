@@ -79,7 +79,7 @@ export function SuiteEditorPage() {
   const [running, setRunning] = useState(false);
   const [selectedBrowsers, setSelectedBrowsers] = useState<string[]>(["chromium"]);
   const [showBrowserMenu, setShowBrowserMenu] = useState(false);
-  const savedTimer = useRef<ReturnType<typeof setTimeout>>();
+  const savedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const BROWSERS = [
     { id: "chromium", label: "Chromium", icon: "🌐" },

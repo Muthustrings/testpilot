@@ -7,7 +7,7 @@ import { validate } from "../middleware/validate.js";
 import { AppError } from "../middleware/error.js";
 import { enqueueRun, cancelRun } from "../services/executor.js";
 
-const router = Router();
+const router: ReturnType<typeof Router> = Router();
 router.use(authenticate);
 
 router.post("/", validate(createTestRunSchema), async (req: Request, res: Response) => {
@@ -80,8 +80,9 @@ router.post("/batch", async (req: Request, res: Response) => {
 });
 
 router.get("/batch/:batchId", async (req: Request, res: Response) => {
+  const batchId = req.params.batchId as string;
   const runs = await prisma.testRun.findMany({
-    where: { batchId: req.params.batchId },
+    where: { batchId },
     include: {
       suite: { select: { name: true } },
       project: { select: { name: true, projectCode: true } },
@@ -101,7 +102,7 @@ router.get("/batch/:batchId", async (req: Request, res: Response) => {
   res.json({
     success: true,
     data: {
-      batchId: req.params.batchId,
+      batchId,
       status: allDone ? (anyFailed ? "FAILED" : "PASSED") : "RUNNING",
       runs,
     },
@@ -150,8 +151,9 @@ router.get("/", async (req: Request, res: Response) => {
 });
 
 router.get("/:id", async (req: Request, res: Response) => {
+  const id = req.params.id as string;
   const run = await prisma.testRun.findUnique({
-    where: { id: req.params.id },
+    where: { id },
     include: {
       suite: true,
       project: { select: { name: true, projectCode: true } },
@@ -170,7 +172,8 @@ router.get("/:id", async (req: Request, res: Response) => {
 });
 
 router.post("/:id/cancel", async (req: Request, res: Response) => {
-  const run = await prisma.testRun.findUnique({ where: { id: req.params.id } });
+  const id = req.params.id as string;
+  const run = await prisma.testRun.findUnique({ where: { id } });
   if (!run) {
     throw new AppError(404, "Test run not found");
   }
@@ -179,10 +182,10 @@ router.post("/:id/cancel", async (req: Request, res: Response) => {
     throw new AppError(400, "Test run cannot be cancelled in its current state");
   }
 
-  cancelRun(req.params.id);
+  cancelRun(id);
 
   const updated = await prisma.testRun.update({
-    where: { id: req.params.id },
+    where: { id },
     data: { status: "CANCELLED", completedAt: new Date() },
   });
 

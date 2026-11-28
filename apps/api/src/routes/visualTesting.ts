@@ -9,7 +9,7 @@ import {
   getDiffBuffer,
 } from "../services/visualCompare.js";
 
-const router = Router();
+const router: ReturnType<typeof Router> = Router();
 router.use(authenticate);
 
 router.get("/screenshots", async (req: Request, res: Response) => {
@@ -42,7 +42,8 @@ router.get("/screenshots", async (req: Request, res: Response) => {
 
 router.get("/screenshots/:id/image", async (req: Request, res: Response) => {
   try {
-    const { buffer, mimeType } = await getScreenshotBuffer(req.params.id);
+    const id = req.params.id as string;
+    const { buffer, mimeType } = await getScreenshotBuffer(id);
     res.setHeader("Content-Type", mimeType);
     res.setHeader("Cache-Control", "public, max-age=86400");
     res.send(buffer);
@@ -53,7 +54,8 @@ router.get("/screenshots/:id/image", async (req: Request, res: Response) => {
 
 router.post("/screenshots/:id/baseline", async (req: Request, res: Response) => {
   try {
-    const screenshot = await setBaseline(req.params.id);
+    const id = req.params.id as string;
+    const screenshot = await setBaseline(id);
     res.json({ success: true, data: screenshot });
   } catch {
     throw new AppError(404, "Screenshot not found");
@@ -106,7 +108,8 @@ router.get("/comparisons", async (req: Request, res: Response) => {
 
 router.get("/comparisons/:id/diff", async (req: Request, res: Response) => {
   try {
-    const { buffer, mimeType } = await getDiffBuffer(req.params.id);
+    const id = req.params.id as string;
+    const { buffer, mimeType } = await getDiffBuffer(id);
     res.setHeader("Content-Type", mimeType);
     res.setHeader("Cache-Control", "public, max-age=86400");
     res.send(buffer);
@@ -122,7 +125,7 @@ router.post("/comparisons/:id/review", async (req: Request, res: Response) => {
   }
 
   const comparison = await prisma.visualComparison.update({
-    where: { id: req.params.id },
+    where: { id: req.params.id as string },
     data: { status, reviewedAt: new Date() },
   });
 

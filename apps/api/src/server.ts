@@ -14,7 +14,7 @@ import reportRoutes from "./routes/reports.js";
 import visualTestingRoutes from "./routes/visualTesting.js";
 import { setupRecorderWebSocket } from "./routes/recorder.js";
 
-const app = express();
+const app: ReturnType<typeof express> = express();
 const server = createServer(app);
 
 app.use(helmet());

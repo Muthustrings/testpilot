@@ -3,7 +3,7 @@ import { prisma } from "@testpilot/database";
 import { authenticate } from "../middleware/auth.js";
 import { AppError } from "../middleware/error.js";
 
-const router = Router();
+const router: ReturnType<typeof Router> = Router();
 router.use(authenticate);
 
 router.get("/overview", async (req: Request, res: Response) => {

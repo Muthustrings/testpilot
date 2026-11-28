@@ -69,7 +69,7 @@ export function TestRunDetailPage() {
   const [activeTab, setActiveTab] = useState<"results" | "logs">("results");
   const [expandedResult, setExpandedResult] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
-  const pollRef = useRef<ReturnType<typeof setInterval>>();
+  const pollRef = useRef<ReturnType<typeof setInterval>>(undefined);
 
   useEffect(() => {
     loadRun();

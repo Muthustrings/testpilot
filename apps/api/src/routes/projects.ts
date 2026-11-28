@@ -5,7 +5,7 @@ import { authenticate } from "../middleware/auth.js";
 import { validate } from "../middleware/validate.js";
 import { AppError } from "../middleware/error.js";
 
-const router = Router();
+const router: ReturnType<typeof Router> = Router();
 router.use(authenticate);
 
 function generateProjectCode(): string {
@@ -117,8 +117,9 @@ router.post("/", validate(createProjectSchema), async (req: Request, res: Respon
 });
 
 router.get("/:id", async (req: Request, res: Response) => {
+  const id = req.params.id as string;
   const project = await prisma.project.findUnique({
-    where: { id: req.params.id },
+    where: { id },
     include: {
       environments: true,
       members: { include: { user: { select: { id: true, email: true, firstName: true, lastName: true } } } },
@@ -134,13 +135,14 @@ router.get("/:id", async (req: Request, res: Response) => {
 });
 
 router.put("/:id", validate(updateProjectSchema), async (req: Request, res: Response) => {
-  const project = await prisma.project.findUnique({ where: { id: req.params.id } });
+  const id = req.params.id as string;
+  const project = await prisma.project.findUnique({ where: { id } });
   if (!project) {
     throw new AppError(404, "Project not found");
   }
 
   const updated = await prisma.project.update({
-    where: { id: req.params.id },
+    where: { id },
     data: req.body,
   });
 
@@ -148,13 +150,14 @@ router.put("/:id", validate(updateProjectSchema), async (req: Request, res: Resp
 });
 
 router.delete("/:id", async (req: Request, res: Response) => {
-  const project = await prisma.project.findUnique({ where: { id: req.params.id } });
+  const id = req.params.id as string;
+  const project = await prisma.project.findUnique({ where: { id } });
   if (!project) {
     throw new AppError(404, "Project not found");
   }
 
   await prisma.project.update({
-    where: { id: req.params.id },
+    where: { id },
     data: { status: "DELETED" },
   });
 

@@ -6,7 +6,7 @@ import { validate } from "../middleware/validate.js";
 import { authenticate, generateToken } from "../middleware/auth.js";
 import { AppError } from "../middleware/error.js";
 
-const router = Router();
+const router: ReturnType<typeof Router> = Router();
 
 router.post("/register", validate(registerSchema), async (req: Request, res: Response) => {
   const { email, password, firstName, lastName, organizationName } = req.body;

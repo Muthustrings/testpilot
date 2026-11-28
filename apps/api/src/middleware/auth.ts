@@ -41,6 +41,6 @@ export function authenticate(req: Request, res: Response, next: NextFunction): v
 
 export function generateToken(payload: AuthPayload): string {
   return jwt.sign(payload, env.JWT_SECRET, {
-    expiresIn: env.JWT_EXPIRES_IN,
-  });
+    expiresIn: env.JWT_EXPIRES_IN as string & { __brand?: never },
+  } as jwt.SignOptions);
 }
