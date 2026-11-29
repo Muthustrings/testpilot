@@ -540,8 +540,14 @@ export function getSession(sessionId: string): RecorderSession | undefined {
 async function extractElementInfo(page: Page, x: number, y: number): Promise<ElementInfo | null> {
   try {
     return await page.evaluate(({ x, y }) => {
-      const el = document.elementFromPoint(x, y);
+      let el = document.elementFromPoint(x, y);
       if (!el) return null;
+
+      // If user clicked inside an icon, svg, path, or span inside a button/input/link, prefer the interactive parent
+      const interactiveParent = el.closest('button, a, input, select, textarea, [role="button"], [data-testid], [data-test-id]');
+      if (interactiveParent && !["input", "textarea", "select"].includes(el.tagName.toLowerCase())) {
+        el = interactiveParent;
+      }
 
       const rect = el.getBoundingClientRect();
       const tagName = el.tagName.toLowerCase();
@@ -616,7 +622,16 @@ async function extractElementInfo(page: Page, x: number, y: number): Promise<Ele
         });
       }
 
-      // 5. Placeholder
+      // 5. Button type (e.g. button[type="submit"])
+      if (tagName === "button" && type) {
+        locators.push({
+          type: "css",
+          value: `button[type="${CSS.escape(type)}"]`,
+          playwright: `page.locator('button[type="${CSS.escape(type)}"]')`,
+        });
+      }
+
+      // 6. Placeholder
       if (placeholder) {
         locators.push({
           type: "placeholder",
@@ -625,7 +640,7 @@ async function extractElementInfo(page: Page, x: number, y: number): Promise<Ele
         });
       }
 
-      // 6. Text selector for buttons, links, labels
+      // 7. Text selector for buttons, links, labels
       if (text && ["button", "a", "span", "label", "p", "h1", "h2", "h3"].includes(tagName)) {
         locators.push({
           type: "text",
@@ -634,30 +649,55 @@ async function extractElementInfo(page: Page, x: number, y: number): Promise<Ele
         });
       }
 
-      // 7. XPath calculation
-      function getXPath(element: Element): string {
-        if (element.id && !/^[0-9]|^[a-f0-9]{8,}/i.test(element.id)) {
-          return `//*[@id="${element.id}"]`;
+      // 8. Class-based CSS selector fallback
+      if (el.className && typeof el.className === "string") {
+        const cleanClasses = el.className.trim().split(/\s+/).filter((c) => c && !c.includes(":") && !c.startsWith("__")).slice(0, 2);
+        if (cleanClasses.length > 0) {
+          const classSel = `${tagName}.${cleanClasses.join(".")}`;
+          locators.push({
+            type: "css",
+            value: classSel,
+            playwright: `page.locator('${classSel}')`,
+          });
         }
-        if (element === document.body) return "/html/body";
-        let ix = 0;
-        const siblings = element.parentNode ? Array.from(element.parentNode.children) : [];
-        for (const sibling of siblings) {
-          if (sibling === element) {
-            const parentXPath = element.parentNode ? getXPath(element.parentNode as Element) : "";
-            return `${parentXPath}/${element.tagName.toLowerCase()}[${ix + 1}]`;
-          }
-          if (sibling.tagName === element.tagName) ix++;
-        }
-        return `//${element.tagName.toLowerCase()}`;
       }
 
-      const xpath = getXPath(el);
-      locators.push({
-        type: "xpath",
-        value: xpath,
-        playwright: `page.locator('xpath=${xpath}')`,
-      });
+      // 9. XPath calculation
+      const xpathSegments: string[] = [];
+      let xpathAnchor = "";
+      let xpathNode: Element | null = el;
+      while (xpathNode) {
+        if (xpathNode.id && !/^[0-9]|^[a-f0-9]{8,}/i.test(xpathNode.id)) {
+          xpathAnchor = `//*[@id="${xpathNode.id}"]`;
+          break;
+        }
+        if (xpathNode === document.body) {
+          xpathAnchor = "//body";
+          break;
+        }
+        if (xpathNode === document.documentElement) {
+          xpathAnchor = "/html";
+          break;
+        }
+        const xpathParent: Element | null = xpathNode.parentElement;
+        let xpathIndex = 0;
+        if (xpathParent) {
+          for (const sibling of Array.from(xpathParent.children)) {
+            if (sibling === xpathNode) break;
+            if (sibling.tagName === xpathNode.tagName) xpathIndex++;
+          }
+        }
+        xpathSegments.unshift(`/${xpathNode.tagName.toLowerCase()}[${xpathIndex + 1}]`);
+        xpathNode = xpathParent;
+      }
+      const xpath = xpathAnchor + xpathSegments.join("");
+      if (xpath) {
+        locators.push({
+          type: "xpath",
+          value: xpath,
+          playwright: `page.locator('xpath=${xpath}')`,
+        });
+      }
 
       // Best selector selection priority
       const bestSelector =
@@ -666,6 +706,7 @@ async function extractElementInfo(page: Page, x: number, y: number): Promise<Ele
         locators.find((l) => l.type === "name")?.value ||
         locators.find((l) => l.type === "placeholder")?.value ||
         locators.find((l) => l.type === "text")?.value ||
+        locators.find((l) => l.type === "css")?.value ||
         xpath;
 
       return {

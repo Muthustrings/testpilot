@@ -41,7 +41,15 @@ class ApiClient {
       throw new Error("Session expired");
     }
 
-    const data = await res.json();
+    let data: any = {};
+    const text = await res.text();
+    if (text) {
+      try {
+        data = JSON.parse(text);
+      } catch {
+        throw new Error(text || `Request failed: ${res.status}`);
+      }
+    }
 
     if (!res.ok) {
       if (data.details && Array.isArray(data.details) && data.details.length > 0) {

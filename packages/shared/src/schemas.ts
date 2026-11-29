@@ -24,8 +24,17 @@ export const loginSchema = z.object({
 
 export const createProjectSchema = z.object({
   name: z.string().min(1, "Name is required").max(100),
-  description: z.string().max(500).optional(),
-  baseUrl: z.string().url("Must be a valid URL").optional(),
+  description: z
+    .string()
+    .max(500)
+    .optional()
+    .transform((val) => (val === "" ? undefined : val)),
+  baseUrl: z
+    .string()
+    .url("Must be a valid URL")
+    .optional()
+    .or(z.literal(""))
+    .transform((val) => (val === "" ? undefined : val)),
 });
 
 export const updateProjectSchema = createProjectSchema.partial();
@@ -45,6 +54,8 @@ export const createTestRunSchema = z.object({
       timeout: z.number().int().min(1000).max(600000).optional(),
       retries: z.number().int().min(0).max(5).optional(),
       workers: z.number().int().min(1).max(10).optional(),
+      headless: z.boolean().optional(),
+      slowMo: z.number().optional(),
     })
     .optional(),
 });

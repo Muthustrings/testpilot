@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -34,6 +34,7 @@ interface Project {
 
 export function TestSuitesPage() {
   const { projectId } = useParams<{ projectId: string }>();
+  const navigate = useNavigate();
   const [suites, setSuites] = useState<TestSuite[]>([]);
   const [project, setProject] = useState<Project | null>(null);
   const [loading, setLoading] = useState(true);
@@ -41,6 +42,26 @@ export function TestSuitesPage() {
   const [newName, setNewName] = useState("");
   const [newDesc, setNewDesc] = useState("");
   const [creating, setCreating] = useState(false);
+  const [runningSuiteId, setRunningSuiteId] = useState<string | null>(null);
+
+  async function handleRunLive(suiteId: string) {
+    setRunningSuiteId(suiteId);
+    try {
+      const res = await api.post<{ data: { id: string } }>("/test-runs", {
+        suiteId,
+        browser: "chromium",
+        config: {
+          headless: false,
+          slowMo: 900,
+        },
+      });
+      navigate(`/test-runs/${res.data.id}`);
+    } catch (err) {
+      console.error("Failed to run suite live:", err);
+    } finally {
+      setRunningSuiteId(null);
+    }
+  }
 
   useEffect(() => {
     loadData();
@@ -203,21 +224,32 @@ export function TestSuitesPage() {
                 >
                   {suite.fileContent ? "Has tests" : "Empty"}
                 </Badge>
-                <div className="flex gap-1">
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    onClick={() => handleRunLive(suite.id)}
+                    disabled={runningSuiteId === suite.id || !suite.fileContent}
+                    className="gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer shadow-xs"
+                    title="Open live Chrome browser window and step through test"
+                  >
+                    {runningSuiteId === suite.id ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Play className="h-4 w-4 fill-white" />
+                    )}
+                    <span>Run Live</span>
+                  </Button>
                   <Link to={`/projects/${projectId}/suites/${suite.id}`}>
-                    <Button variant="ghost" size="sm">
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                  </Link>
-                  <Link to={`/projects/${projectId}/suites/${suite.id}/run`}>
-                    <Button variant="ghost" size="sm">
-                      <Play className="h-4 w-4" />
+                    <Button variant="outline" size="sm" title="Edit suite code and steps">
+                      <Pencil className="h-4 w-4 mr-1" />
+                      Edit
                     </Button>
                   </Link>
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={() => handleDelete(suite.id)}
+                    title="Delete suite"
                   >
                     <Trash2 className="h-4 w-4 text-destructive" />
                   </Button>

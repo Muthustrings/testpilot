@@ -9,6 +9,27 @@ import { generateCodeFromSteps, type TestStep } from "../services/codeGenerator.
 const router: ReturnType<typeof Router> = Router();
 router.use(authenticate);
 
+router.get("/suites", async (req: Request, res: Response) => {
+  const membership = await prisma.organizationMember.findFirst({
+    where: { userId: req.user!.userId },
+  });
+
+  if (!membership) {
+    throw new AppError(403, "No organization membership");
+  }
+
+  const suites = await prisma.testSuite.findMany({
+    where: { project: { organizationId: membership.organizationId } },
+    include: {
+      project: { select: { id: true, name: true, projectCode: true } },
+      _count: { select: { testCases: true, testRuns: true } },
+    },
+    orderBy: { updatedAt: "desc" },
+  });
+
+  res.json({ success: true, data: suites });
+});
+
 router.get("/projects/:projectId/suites", async (req: Request, res: Response) => {
   const projectId = req.params.projectId as string;
   const suites = await prisma.testSuite.findMany({

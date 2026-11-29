@@ -27,7 +27,11 @@ router.get("/", async (req: Request, res: Response) => {
   const status = req.query.status as string;
 
   const where: any = { organizationId: membership.organizationId };
-  if (status) where.status = status;
+  if (status) {
+    where.status = status;
+  } else {
+    where.status = { not: "DELETED" };
+  }
 
   const [projects, total] = await Promise.all([
     prisma.project.findMany({
@@ -141,9 +145,54 @@ router.put("/:id", validate(updateProjectSchema), async (req: Request, res: Resp
     throw new AppError(404, "Project not found");
   }
 
-  const updated = await prisma.project.update({
-    where: { id },
-    data: req.body,
+  const { name, description, baseUrl } = req.body;
+  const data: any = {};
+  if (name !== undefined) {
+    data.name = name;
+    data.slug = name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)/g, "");
+  }
+  if (description !== undefined) {
+    data.description = description;
+  }
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const proj = await tx.project.update({
+      where: { id },
+      data,
+    });
+
+    if (baseUrl !== undefined) {
+      const defaultEnv = await tx.environment.findFirst({
+        where: { projectId: id, isDefault: true },
+      });
+      if (defaultEnv) {
+        if (baseUrl) {
+          await tx.environment.update({
+            where: { id: defaultEnv.id },
+            data: { baseUrl },
+          });
+        } else {
+          await tx.environment.delete({
+            where: { id: defaultEnv.id },
+          });
+        }
+      } else if (baseUrl) {
+        await tx.environment.create({
+          data: {
+            projectId: id,
+            name: "Development",
+            type: "DEVELOPMENT",
+            baseUrl,
+            isDefault: true,
+          },
+        });
+      }
+    }
+
+    return proj;
   });
 
   res.json({ success: true, data: updated });
@@ -156,9 +205,8 @@ router.delete("/:id", async (req: Request, res: Response) => {
     throw new AppError(404, "Project not found");
   }
 
-  await prisma.project.update({
+  await prisma.project.delete({
     where: { id },
-    data: { status: "DELETED" },
   });
 
   res.json({ success: true, message: "Project deleted" });

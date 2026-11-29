@@ -69,31 +69,44 @@ function groupStepsByNavigation(steps: TestStep[]): { title: string; steps: Test
 function stepToCode(step: TestStep): string {
   const target = step.target?.trim() || "";
   const value = step.value?.trim() || "";
+  const coordMatch = target.match(/^\[\s*(\d+)\s*,\s*(\d+)\s*\]$/);
 
   switch (step.action) {
     case "navigate":
       return `await page.goto('${escapeString(value || "https://example.com")}', { waitUntil: 'domcontentloaded' });`;
 
     case "click":
+      if (coordMatch) {
+        return `await page.mouse.click(${coordMatch[1]}, ${coordMatch[2]});`;
+      }
       return `${generateLocatorCode(target)}.click();`;
 
     case "type":
     case "fill":
+      if (coordMatch) {
+        return `await page.mouse.click(${coordMatch[1]}, ${coordMatch[2]});\n    await page.keyboard.type('${escapeString(value)}');`;
+      }
       if (target) {
         return `${generateLocatorCode(target)}.fill('${escapeString(value)}');`;
       }
       return `await page.keyboard.type('${escapeString(value)}');`;
 
     case "clear":
+      if (coordMatch) {
+        return `await page.mouse.click(${coordMatch[1]}, ${coordMatch[2]});\n    await page.keyboard.press('Control+A');\n    await page.keyboard.press('Backspace');`;
+      }
       return `${generateLocatorCode(target)}.clear();`;
 
     case "assert_text":
-      if (target) {
+      if (target && !coordMatch) {
         return `await expect(${generateLocatorCode(target)}).toContainText('${escapeString(value)}');`;
       }
       return `await expect(page.locator('body')).toContainText('${escapeString(value)}');`;
 
     case "assert_visible":
+      if (coordMatch) {
+        return `// Assert point ${target} clicked`;
+      }
       return `await expect(${generateLocatorCode(target)}).toBeVisible();`;
 
     case "assert_title":
@@ -109,9 +122,15 @@ function stepToCode(step: TestStep): string {
       return `await page.screenshot({ fullPage: true });`;
 
     case "select":
+      if (coordMatch) {
+        return `await page.mouse.click(${coordMatch[1]}, ${coordMatch[2]});`;
+      }
       return `${generateLocatorCode(target)}.selectOption('${escapeString(value)}');`;
 
     case "hover":
+      if (coordMatch) {
+        return `await page.mouse.move(${coordMatch[1]}, ${coordMatch[2]});`;
+      }
       return `${generateLocatorCode(target)}.hover();`;
 
     case "press_key":
@@ -132,6 +151,12 @@ function stepToCode(step: TestStep): string {
  */
 function generateLocatorCode(target: string): string {
   if (!target) return `await page.locator('body')`;
+
+  // Coordinate check - avoid producing illegal CSS selectors like [407, 394]
+  const coordMatch = target.match(/^\[\s*(\d+)\s*,\s*(\d+)\s*\]$/);
+  if (coordMatch) {
+    return `await page.locator('body')`;
+  }
 
   // Playwright method check
   if (target.startsWith("page.")) {

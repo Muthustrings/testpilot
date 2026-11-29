@@ -19,6 +19,7 @@ import {
   Code2,
   Eye,
   Video,
+  Monitor,
 } from "lucide-react";
 import { NoCodeBuilder, type TestStep } from "@/components/NoCodeBuilder";
 import { BrowserRecorder } from "@/components/BrowserRecorder";
@@ -77,6 +78,7 @@ export function SuiteEditorPage() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [running, setRunning] = useState(false);
+  const [headedMode, setHeadedMode] = useState(true);
   const [selectedBrowsers, setSelectedBrowsers] = useState<string[]>(["chromium"]);
   const [showBrowserMenu, setShowBrowserMenu] = useState(false);
   const savedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -165,16 +167,23 @@ export function SuiteEditorPage() {
     await handleSave();
     setRunning(true);
     try {
+      const runConfig = {
+        headless: !headedMode,
+        slowMo: headedMode ? 800 : 0,
+      };
+
       if (selectedBrowsers.length === 1) {
         const res = await api.post<{ data: { id: string } }>("/test-runs", {
           suiteId,
           browser: selectedBrowsers[0],
+          config: runConfig,
         });
         navigate(`/test-runs/${res.data.id}`);
       } else {
         const res = await api.post<{ data: { batchId: string } }>("/test-runs/batch", {
           suiteId,
           browsers: selectedBrowsers,
+          config: runConfig,
         });
         navigate(`/test-runs/batch/${res.data.batchId}`);
       }
@@ -263,6 +272,21 @@ export function SuiteEditorPage() {
             )}
             {saved ? "Saved" : "Save"}
           </Button>
+
+          {/* Live Headed Mode Toggle */}
+          <button
+            type="button"
+            onClick={() => setHeadedMode(!headedMode)}
+            className={`flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
+              headedMode
+                ? "border-primary/50 bg-primary/10 text-primary shadow-xs"
+                : "border-border bg-muted/40 text-muted-foreground hover:text-foreground"
+            }`}
+            title={headedMode ? "Live Headed Mode: Opens real browser window and steps through visually" : "Headless Mode: Runs silently in the background"}
+          >
+            <Monitor className="h-3.5 w-3.5" />
+            <span>{headedMode ? "Live Headed" : "Headless"}</span>
+          </button>
           <div className="relative">
             <div className="flex">
               <Button onClick={handleRun} disabled={running} className="rounded-r-none">

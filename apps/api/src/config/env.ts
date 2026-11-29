@@ -1,4 +1,10 @@
-import "dotenv/config";
+import dotenv from "dotenv";
+import path from "path";
+import { fileURLToPath } from "url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+dotenv.config({ path: path.resolve(__dirname, "../../../../.env") });
+dotenv.config(); // fallback to current cwd
 
 export const env = {
   NODE_ENV: process.env.NODE_ENV || "development",
@@ -14,4 +20,6 @@ export const env = {
   EXECUTION_TIMEOUT_MS: parseInt(process.env.EXECUTION_TIMEOUT_MS || "300000", 10),
   MAX_UPLOAD_SIZE_MB: parseInt(process.env.MAX_UPLOAD_SIZE_MB || "50", 10),
   CORS_ORIGIN: process.env.CORS_ORIGIN || "http://localhost:5173",
+  GEMINI_API_KEY: process.env.GEMINI_API_KEY || "",
+  GEMINI_MODEL: process.env.GEMINI_MODEL || "gemini-2.5-flash",
 } as const;

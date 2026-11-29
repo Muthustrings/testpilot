@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,6 +15,7 @@ import {
   Timer,
   SkipForward,
   Square,
+  Play,
 } from "lucide-react";
 
 interface TestResult {
@@ -64,11 +65,13 @@ const STATUS_ICONS: Record<string, React.ReactNode> = {
 
 export function TestRunDetailPage() {
   const { runId } = useParams<{ runId: string }>();
+  const navigate = useNavigate();
   const [run, setRun] = useState<TestRun | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<"results" | "logs">("results");
   const [expandedResult, setExpandedResult] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const [rerunning, setRerunning] = useState(false);
   const pollRef = useRef<ReturnType<typeof setInterval>>(undefined);
 
   useEffect(() => {
@@ -80,7 +83,7 @@ export function TestRunDetailPage() {
 
   useEffect(() => {
     if (run && ["PENDING", "RUNNING", "QUEUED"].includes(run.status)) {
-      pollRef.current = setInterval(loadRun, 2000);
+      pollRef.current = setInterval(loadRun, 1000);
     } else if (pollRef.current) {
       clearInterval(pollRef.current);
     }
@@ -109,6 +112,26 @@ export function TestRunDetailPage() {
       console.error("Failed to cancel:", err);
     } finally {
       setCancelling(false);
+    }
+  }
+
+  async function handleRerunLive() {
+    if (!run) return;
+    setRerunning(true);
+    try {
+      const res = await api.post<{ data: { id: string } }>("/test-runs", {
+        suiteId: run.suite.id,
+        browser: run.browser || "chromium",
+        config: {
+          headless: false,
+          slowMo: 900,
+        },
+      });
+      navigate(`/test-runs/${res.data.id}`);
+    } catch (err) {
+      console.error("Failed to rerun live:", err);
+    } finally {
+      setRerunning(false);
     }
   }
 
@@ -147,6 +170,20 @@ export function TestRunDetailPage() {
           </p>
         </div>
         <div className="ml-auto flex items-center gap-3">
+          <Button
+            variant="default"
+            size="sm"
+            onClick={handleRerunLive}
+            disabled={isActive || rerunning}
+            className="gap-2 shadow-sm cursor-pointer"
+          >
+            {rerunning ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Play className="h-4 w-4" />
+            )}
+            Run Live in Browser
+          </Button>
           {isActive && (
             <Button
               variant="destructive"
@@ -218,6 +255,25 @@ export function TestRunDetailPage() {
           </CardContent>
         </Card>
       </div>
+
+      {isActive && (
+        <Card className="border-blue-500/30 bg-blue-500/5 p-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <Loader2 className="h-5 w-5 animate-spin text-blue-500" />
+              <div>
+                <p className="font-semibold text-sm text-foreground">Live Automation in Progress (Headed Browser)</p>
+                <p className="text-xs text-primary mt-1 font-mono">
+                  {run.logs.filter((l) => l.message.startsWith("Step:")).slice(-1)[0]?.message || "Initializing browser..."}
+                </p>
+              </div>
+            </div>
+            <Badge variant="outline" className="border-blue-500/40 text-blue-400 bg-blue-500/10 text-xs">
+              ⚡ Live Window Active
+            </Badge>
+          </div>
+        </Card>
+      )}
 
       <div>
         <div className="flex gap-1 border-b border-border">

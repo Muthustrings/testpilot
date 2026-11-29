@@ -6,16 +6,19 @@ import { AppLayout } from "@/layouts/AppLayout";
 import { LoginPage } from "@/pages/Login";
 import { RegisterPage } from "@/pages/Register";
 import { DashboardPage } from "@/pages/Dashboard";
+import { PlainEnglishAuthoringPage } from "@/pages/PlainEnglishAuthoring";
+import { RecorderLocatorPickerPage } from "@/pages/RecorderLocatorPicker";
+import { RunSetupPage } from "@/pages/RunSetup";
+import { ResultsAiRepairPage } from "@/pages/ResultsAiRepair";
 import { ProjectsPage } from "@/pages/Projects";
 import { PlaceholderPage } from "@/pages/Placeholder";
 import { TestSuitesPage } from "@/pages/TestSuites";
 import { SuiteEditorPage } from "@/pages/SuiteEditor";
-import { TestRunDetailPage } from "@/pages/TestRunDetail";
-import { AutomationPage } from "@/pages/Automation";
 import { BatchRunDetailPage } from "@/pages/BatchRunDetail";
 import { ReportsPage } from "@/pages/Reports";
 import { TestHistoryPage } from "@/pages/TestHistory";
 import { VisualTestingPage } from "@/pages/VisualTesting";
+import { AutomationPage } from "@/pages/Automation";
 import { Loader2 } from "lucide-react";
 
 const queryClient = new QueryClient({
@@ -98,12 +101,19 @@ export default function App() {
               </ProtectedRoute>
             }
           >
+            {/* Stepwise Core Product Screens */}
             <Route path="/" element={<DashboardPage />} />
+            <Route path="/author" element={<PlainEnglishAuthoringPage />} />
+            <Route path="/recorder" element={<RecorderLocatorPickerPage />} />
+            <Route path="/run-setup" element={<RunSetupPage />} />
+            <Route path="/results" element={<ResultsAiRepairPage />} />
+            <Route path="/test-runs/:runId" element={<ResultsAiRepairPage />} />
+
+            {/* Extended Project Management & Lab */}
             <Route path="/projects" element={<ProjectsPage />} />
             <Route path="/projects/:projectId/suites" element={<TestSuitesPage />} />
             <Route path="/projects/:projectId/suites/:suiteId" element={<SuiteEditorPage />} />
-            <Route path="/projects/:projectId/suites/:suiteId/run" element={<SuiteEditorPage />} />
-            <Route path="/test-runs/:runId" element={<TestRunDetailPage />} />
+            <Route path="/projects/:projectId/suites/:suiteId/run" element={<RunSetupPage />} />
             <Route path="/test-runs/batch/:batchId" element={<BatchRunDetailPage />} />
             <Route path="/browser-lab" element={<PlaceholderPage title="Browser Lab" />} />
             <Route path="/automation" element={<AutomationPage />} />

@@ -55,26 +55,27 @@ export function RegisterPage() {
             )}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
-                <label className="text-sm font-medium">First name</label>
-                <Input value={form.firstName} onChange={update("firstName")} required />
+                <label className="text-sm font-medium" htmlFor="firstName">First name</label>
+                <Input id="firstName" value={form.firstName} onChange={update("firstName")} required />
               </div>
               <div className="space-y-2">
-                <label className="text-sm font-medium">Last name</label>
-                <Input value={form.lastName} onChange={update("lastName")} required />
+                <label className="text-sm font-medium" htmlFor="lastName">Last name</label>
+                <Input id="lastName" value={form.lastName} onChange={update("lastName")} required />
               </div>
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium">Email</label>
-              <Input type="email" value={form.email} onChange={update("email")} required />
+              <label className="text-sm font-medium" htmlFor="email">Email</label>
+              <Input id="email" type="email" value={form.email} onChange={update("email")} required />
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium">Password</label>
-              <Input type="password" value={form.password} onChange={update("password")} required minLength={8} />
+              <label className="text-sm font-medium" htmlFor="password">Password</label>
+              <Input id="password" type="password" value={form.password} onChange={update("password")} required minLength={8} />
               <p className="text-xs text-muted-foreground">Min 8 characters, uppercase, lowercase, and number</p>
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium">Organization name</label>
+              <label className="text-sm font-medium" htmlFor="organizationName">Organization name</label>
               <Input
+                id="organizationName"
                 value={form.organizationName}
                 onChange={update("organizationName")}
                 placeholder="My Company (optional)"

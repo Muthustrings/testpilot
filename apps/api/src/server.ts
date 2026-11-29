@@ -12,6 +12,7 @@ import testSuiteRoutes from "./routes/testSuites.js";
 import testRunRoutes from "./routes/testRuns.js";
 import reportRoutes from "./routes/reports.js";
 import visualTestingRoutes from "./routes/visualTesting.js";
+import aiRoutes from "./routes/ai.js";
 import { setupRecorderWebSocket } from "./routes/recorder.js";
 
 const app: ReturnType<typeof express> = express();
@@ -46,6 +47,7 @@ app.use("/api", testSuiteRoutes);
 app.use("/api/test-runs", testRunRoutes);
 app.use("/api/reports", reportRoutes);
 app.use("/api/visual", visualTestingRoutes);
+app.use("/api/ai", aiRoutes);
 
 app.use(errorHandler);
 
